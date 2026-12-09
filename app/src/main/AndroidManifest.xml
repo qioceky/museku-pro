@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <application android:label="MuseKu Pro" android:icon="@mipmap/ic_launcher"
+        android:theme="@style/AppTheme" android:allowBackup="false"
+        android:hardwareAccelerated="true" android:supportsRtl="true"
+        android:usesCleartextTraffic="false">
+        <activity android:name=".MainActivity" android:exported="true" android:label="MuseKu Pro">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".BroadcastActivity" android:exported="false" android:label="Kirim Broadcast" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".TalkActivity" android:exported="false" android:label="Muse Talk" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".DiagnosticsActivity" android:exported="false" android:label="Diagnostik" />
+        <activity android:name=".DownloadLogActivity" android:exported="false" android:label="Log Unduhan" />
+        <service android:name=".BroadcastService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".KeepAliveService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps user-opened warm account slots alive in the background at the user explicit opt-in" />
+        </service>
+        <provider android:name=".UpdateProvider" android:authorities="id.museku.pro.update"
+            android:exported="false" android:grantUriPermissions="true" />
+        <activity android:name=".Acc1Activity" android:exported="false" android:label="Akun 1"
+            android:process=":acc1" android:taskAffinity="id.museku.pro.acc1"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc2Activity" android:exported="false" android:label="Akun 2"
+            android:process=":acc2" android:taskAffinity="id.museku.pro.acc2"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc3Activity" android:exported="false" android:label="Akun 3"
+            android:process=":acc3" android:taskAffinity="id.museku.pro.acc3"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc4Activity" android:exported="false" android:label="Akun 4"
+            android:process=":acc4" android:taskAffinity="id.museku.pro.acc4"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc5Activity" android:exported="false" android:label="Akun 5"
+            android:process=":acc5" android:taskAffinity="id.museku.pro.acc5"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc6Activity" android:exported="false" android:label="Akun 6"
+            android:process=":acc6" android:taskAffinity="id.museku.pro.acc6"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc7Activity" android:exported="false" android:label="Akun 7"
+            android:process=":acc7" android:taskAffinity="id.museku.pro.acc7"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc8Activity" android:exported="false" android:label="Akun 8"
+            android:process=":acc8" android:taskAffinity="id.museku.pro.acc8"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc9Activity" android:exported="false" android:label="Akun 9"
+            android:process=":acc9" android:taskAffinity="id.museku.pro.acc9"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc10Activity" android:exported="false" android:label="Akun 10"
+            android:process=":acc10" android:taskAffinity="id.museku.pro.acc10"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc11Activity" android:exported="false" android:label="Akun 11"
+            android:process=":acc11" android:taskAffinity="id.museku.pro.acc11"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc12Activity" android:exported="false" android:label="Akun 12"
+            android:process=":acc12" android:taskAffinity="id.museku.pro.acc12"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc13Activity" android:exported="false" android:label="Akun 13"
+            android:process=":acc13" android:taskAffinity="id.museku.pro.acc13"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc14Activity" android:exported="false" android:label="Akun 14"
+            android:process=":acc14" android:taskAffinity="id.museku.pro.acc14"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc15Activity" android:exported="false" android:label="Akun 15"
+            android:process=":acc15" android:taskAffinity="id.museku.pro.acc15"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc16Activity" android:exported="false" android:label="Akun 16"
+            android:process=":acc16" android:taskAffinity="id.museku.pro.acc16"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc17Activity" android:exported="false" android:label="Akun 17"
+            android:process=":acc17" android:taskAffinity="id.museku.pro.acc17"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc18Activity" android:exported="false" android:label="Akun 18"
+            android:process=":acc18" android:taskAffinity="id.museku.pro.acc18"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc19Activity" android:exported="false" android:label="Akun 19"
+            android:process=":acc19" android:taskAffinity="id.museku.pro.acc19"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".Acc20Activity" android:exported="false" android:label="Akun 20"
+            android:process=":acc20" android:taskAffinity="id.museku.pro.acc20"
+            android:launchMode="singleTask" android:theme="@style/AccTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>
