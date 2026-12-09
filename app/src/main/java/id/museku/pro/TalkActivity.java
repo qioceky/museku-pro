@@ -38,7 +38,8 @@ public class TalkActivity extends Activity {
         super.onCreate(saved);
         LinearLayout root = Ui.col(this);
         Ui.applyWallpaper(this, root);
-        root.setPadding(0, Ui.dp(this, 32), 0, 0);
+        root.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        Ui.applyInsets(root);
         TextView title = Ui.text(this, "Muse Talk", 22, true);
         title.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
         root.addView(title);
@@ -54,10 +55,12 @@ public class TalkActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         LinearLayout compose = Ui.row(this);
-        compose.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 24));
+        compose.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 12));
         EditText input = new EditText(this);
         input.setHint(t("Tulis pesan ke ruangan… (@NamaAkun untuk target)", "Message the room… (@AccountName to target)"));
-        input.setTextColor(Ui.text(this));
+        Ui.input(input);
+        input.setSingleLine(true);
+        input.setEllipsize(android.text.TextUtils.TruncateAt.END);
         compose.addView(input, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Button send = Ui.button(this, t("Kirim", "Send"), true);
         Ui.setIconText(send, Ui.I_SEND, t("Kirim", "Send"));
@@ -119,7 +122,9 @@ public class TalkActivity extends Activity {
             if (slot > 0) head.addView(Ui.avatar(this, slot, 32));
             TextView name = Ui.text(this, m.optString("from", "?"), 14, true);
             name.setPadding(Ui.dp(this, 8), 0, 0, 0);
-            head.addView(name);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            head.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             head.addView(Ui.muted(this, "  " + new SimpleDateFormat("HH:mm", Locale.US)
                     .format(new Date(m.optLong("at", 0))), 11));
             c.addView(head);
@@ -136,7 +141,7 @@ public class TalkActivity extends Activity {
                 if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Muse Talk", copyText));
                 toast(t("Balasan disalin", "Reply copied"));
             });
-            actions.addView(copy);
+            actions.addView(copy, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             if (failed && !m.optString("prompt", "").isEmpty()) {
                 Button retry = Ui.button(this, t("Kirim ulang", "Retry"), true);
                 Ui.setIconText(retry, Ui.I_RETRY, t("Kirim ulang", "Retry"));
@@ -147,7 +152,7 @@ public class TalkActivity extends Activity {
                     toast(t("Mengirim ulang ke ", "Retrying to ") + Store.slotName(this, fSlot) + "…");
                     pollReplies();
                 });
-                actions.addView(retry);
+                actions.addView(retry, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             }
             c.addView(actions);
             messages.addView(c);

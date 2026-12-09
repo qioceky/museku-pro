@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
 
     String appVersion() {
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
-        catch (Exception e) { return "1.1.0"; }
+        catch (Exception e) { return "1.1.1"; }
     }
 
     private String t(String id, String en) { return Store.t(this, id, en); }
@@ -83,25 +83,33 @@ public class MainActivity extends Activity {
         root.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         Ui.applyWallpaper(this, root);
+        Ui.applyInsets(root);
 
+        // Header gaya Musenatix: logo + nama/subjudul satu baris, aksi = tombol ikon lingkaran.
         LinearLayout header = Ui.row(this);
         header.setBackground(Ui.glass(this, 28));
-        Ui.blurBackdrop(header, 24f);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hlp.setMargins(Ui.dp(this, 12), Ui.dp(this, 36), Ui.dp(this, 12), Ui.dp(this, 8));
+        hlp.setMargins(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 8));
         header.setLayoutParams(hlp);
-        header.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        header.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        header.addView(Ui.logo(this, 44));
         LinearLayout titles = Ui.col(this);
-        titles.addView(Ui.text(this, "MuseKu Pro", 24, true));
-        titles.addView(Ui.muted(this, t("Semua akun Muse, satu tempat", "All your Muse accounts, one place"), 13));
+        titles.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        TextView appName = Ui.text(this, "MuseKu Pro", 20, true);
+        appName.setSingleLine(true);
+        appName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titles.addView(appName);
+        TextView appSub = Ui.muted(this, t("Semua akun Muse, satu tempat", "All your Muse accounts, one place"), 12);
+        appSub.setTextColor(Ui.subtitle(this));
+        appSub.setSingleLine(true);
+        appSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titles.addView(appSub);
         header.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Button talk = Ui.button(this, "Muse Talk", true);
-        Ui.setIconText(talk, Ui.I_COMMENTS, "Muse Talk");
+        Button talk = Ui.iconButton(this, Ui.I_COMMENTS, "Muse Talk", true);
         talk.setOnClickListener(v -> startActivity(new Intent(this, TalkActivity.class)));
         header.addView(talk);
-        Button bc = Ui.button(this, "Broadcast", false);
-        Ui.setIconText(bc, Ui.I_BULLHORN, "Broadcast");
+        Button bc = Ui.iconButton(this, Ui.I_BULLHORN, "Broadcast", false);
         bc.setOnClickListener(v -> startActivity(new Intent(this, BroadcastActivity.class)));
         header.addView(bc);
         root.addView(header);
@@ -115,10 +123,9 @@ public class MainActivity extends Activity {
 
         navBar = Ui.row(this);
         navBar.setBackground(Ui.glass(this, 28));
-        Ui.blurBackdrop(navBar, 24f);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nlp.setMargins(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 24));
+        nlp.setMargins(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 12));
         navBar.setLayoutParams(nlp);
         navBar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
         String[] labels = {t("Akun", "Accounts"), "Monitor", t("Sesi", "Sessions"), t("Pengaturan", "Settings")};
@@ -144,9 +151,16 @@ public class MainActivity extends Activity {
         for (int i = 0; i < navBar.getChildCount(); i++) {
             LinearLayout cell = (LinearLayout) navBar.getChildAt(i);
             boolean active = i == tab;
-            cell.setBackground(active ? Ui.rounded(Ui.ACCENT, 20, this) : null);
-            ((TextView) cell.getChildAt(0)).setTextColor(active ? 0xFFFFFFFF : Ui.muted(this));
-            ((TextView) cell.getChildAt(1)).setTextColor(active ? 0xFFFFFFFF : Ui.muted(this));
+            cell.setBackground(active
+                    ? Ui.rounded(Ui.dark(this) ? 0x407C4DFF : Ui.GLOW, 20, this) : null);
+            int navColor = active ? (Ui.dark(this) ? 0xFFC4B5FD : Ui.VIOLET) : Ui.muted(this);
+            ((TextView) cell.getChildAt(0)).setTextColor(navColor);
+            TextView navLab = (TextView) cell.getChildAt(1);
+            navLab.setTextColor(navColor);
+            navLab.setTypeface(active ? android.graphics.Typeface.DEFAULT_BOLD
+                    : android.graphics.Typeface.DEFAULT);
+            navLab.setSingleLine(true);
+            navLab.setEllipsize(android.text.TextUtils.TruncateAt.END);
         }
         content.removeAllViews();
         switch (tab) {
@@ -175,7 +189,7 @@ public class MainActivity extends Activity {
         search.setHint(t("Cari akun…", "Search accounts…"));
         search.setText(searchQuery);
         search.setSelection(searchQuery.length());
-        search.setTextColor(Ui.text(this));
+        Ui.input(search);
         search.setSingleLine(true);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -194,7 +208,7 @@ public class MainActivity extends Activity {
         content.addView(head);
         if (grid) {
             GridLayout g = new GridLayout(this);
-            g.setColumnCount(4);
+            g.setColumnCount(2);
             g.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
             for (int slot : used) g.addView(accountCell(slot));
             if (!free.isEmpty()) g.addView(addCell(free.get(0)));
@@ -222,19 +236,27 @@ public class MainActivity extends Activity {
 
     private View accountCell(int slot) {
         LinearLayout cell = Ui.col(this);
-        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+        cell.setGravity(Gravity.CENTER);
         cell.setBackground(Ui.glass(this, 24));
         cell.setPadding(Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12));
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-        lp.width = 0; lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
+        lp.width = 0; lp.height = Ui.dp(this, 152);
+        lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
         lp.setMargins(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
         cell.setLayoutParams(lp);
         cell.addView(Ui.avatar(this, slot, 52));
-        if (Store.slotFav(this, slot)) cell.addView(Ui.icon(this, Ui.I_STAR, 12, 0xFFF59E0B));
-        TextView name = Ui.text(this, Store.slotName(this, slot), 13, true);
+        TextView name = Ui.text(this, (Store.slotFav(this, slot) ? "★ " : "")
+                + Store.slotName(this, slot), 14, true);
         name.setGravity(Gravity.CENTER); name.setMaxLines(1);
-        cell.addView(name);
-        cell.addView(Ui.muted(this, statusLine(slot), 11));
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setPadding(0, Ui.dp(this, 8), 0, 0);
+        cell.addView(name, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        TextView status = Ui.muted(this, statusLine(slot), 11);
+        status.setGravity(Gravity.CENTER); status.setMaxLines(1);
+        status.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        cell.addView(status, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         cell.setOnClickListener(v -> openSlot(slot));
         cell.setOnLongClickListener(v -> { slotMenu(slot); return true; });
         return cell;
@@ -245,7 +267,10 @@ public class MainActivity extends Activity {
         row.addView(Ui.avatar(this, slot, 48));
         LinearLayout texts = Ui.col(this);
         texts.setPadding(Ui.dp(this, 12), 0, 0, 0);
-        texts.addView(Ui.text(this, Store.slotName(this, slot), 16, true));
+        TextView rowName = Ui.text(this, Store.slotName(this, slot), 16, true);
+        rowName.setSingleLine(true);
+        rowName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        texts.addView(rowName);
         texts.addView(Ui.muted(this, statusLine(slot), 13));
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Button open = Ui.button(this, t("Buka", "Open"), true);
@@ -257,16 +282,22 @@ public class MainActivity extends Activity {
     }
     private View addCell(int next) {
         LinearLayout cell = Ui.col(this);
-        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+        cell.setGravity(Gravity.CENTER);
         cell.setBackground(Ui.glass(this, 24));
         cell.setPadding(Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12));
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-        lp.width = 0; lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
+        lp.width = 0; lp.height = Ui.dp(this, 152);
+        lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
         lp.setMargins(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
         cell.setLayoutParams(lp);
-        TextView plus = Ui.icon(this, Ui.I_PLUS_CIRCLE, 34, Ui.ACCENT);
-        cell.addView(plus);
-        cell.addView(Ui.muted(this, t("Tambah", "Add"), 12));
+        TextView plus = Ui.icon(this, Ui.I_PLUS, 20, Ui.VIOLET);
+        plus.setBackground(Ui.rounded(Ui.dark(this) ? 0x407C4DFF : Ui.GLOW, 26, this));
+        cell.addView(plus, new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52)));
+        TextView addLab = Ui.muted(this, t("Tambah", "Add"), 13);
+        addLab.setGravity(Gravity.CENTER);
+        addLab.setPadding(0, Ui.dp(this, 8), 0, 0);
+        cell.addView(addLab, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         cell.setOnClickListener(v -> openSlot(next));
         return cell;
     }
@@ -298,7 +329,7 @@ public class MainActivity extends Activity {
             t("Proxy akun ini", "Proxy for this account"),
             t("Reset akun (hapus login)", "Reset account (delete login)"),
         };
-        new AlertDialog.Builder(this).setTitle(Store.slotName(this, slot))
+        Ui.dialog(this).setTitle(Store.slotName(this, slot))
                 .setItems(items, (d, which) -> {
                     switch (which) {
                         case 0: openSlot(slot); break;
@@ -318,16 +349,16 @@ public class MainActivity extends Activity {
                 }).show();
     }
     private void renameSlot(int slot) {
-        EditText input = new EditText(this);
+        EditText input = new EditText(this); Ui.input(input);
         input.setText(Store.slotName(this, slot));
-        new AlertDialog.Builder(this).setTitle(t("Nama akun", "Account name")).setView(input)
+        Ui.dialog(this).setTitle(t("Nama akun", "Account name")).setView(input)
                 .setPositiveButton(t("Simpan", "Save"), (d, w) -> {
                     Store.setSlotName(this, slot, input.getText().toString().trim());
                     render();
                 }).setNegativeButton(t("Batal", "Cancel"), null).show();
     }
     private void confirmReset(int slot) {
-        new AlertDialog.Builder(this).setTitle(t("Reset ", "Reset ") + Store.slotName(this, slot) + "?")
+        Ui.dialog(this).setTitle(t("Reset ", "Reset ") + Store.slotName(this, slot) + "?")
                 .setMessage(t("Semua data login, cookie, dan penyimpanan akun ini akan dihapus. Akun lain tidak terpengaruh.",
                         "All login data, cookies, and storage for this account will be deleted. Other accounts are not affected."))
                 .setPositiveButton("Reset", (d, w) -> {
@@ -357,19 +388,23 @@ public class MainActivity extends Activity {
         Button syncAll = Ui.button(this, t("Sinkronkan semua", "Sync all"), true);
         Ui.setIconText(syncAll, Ui.I_SYNC, t("Sinkronkan semua", "Sync all"));
         syncAll.setOnClickListener(v -> startJob("usage", "", usedSlots()));
-        row.addView(syncAll);
+        row.addView(syncAll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f));
         Button diag = Ui.button(this, t("Diagnostik", "Diagnostics"), false);
         diag.setOnClickListener(v -> startActivity(new Intent(this, DiagnosticsActivity.class)));
-        row.addView(diag);
+        row.addView(diag, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        card.addView(row);
         Button log = Ui.button(this, t("Log unduhan", "Download Log"), false);
         Ui.setIconText(log, Ui.I_DOWNLOAD, t("Log unduhan", "Download Log"));
         log.setOnClickListener(v -> startActivity(new Intent(this, DownloadLogActivity.class)));
-        row.addView(log);
-        card.addView(row);
+        LinearLayout.LayoutParams logLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        logLp.setMargins(0, Ui.dp(this, 2), 0, Ui.dp(this, 4));
+        log.setLayoutParams(logLp);
+        card.addView(log);
         LinearLayout notifyRow = Ui.row(this);
         TextView notifyLabel = Ui.text(this, t("Notifikasi pesan baru (tab hangat)", "New-message notifications (warm tabs)"), 14, false);
         notifyRow.addView(notifyLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Switch sw = new Switch(this);
+        Switch sw = new Switch(this); Ui.styleCompound(sw);
         sw.setChecked("1".equals(Store.setting(this, "acc_notify", "0")));
         sw.setOnCheckedChangeListener((b, checked) -> {
             if (checked && Build.VERSION.SDK_INT >= 33
@@ -382,7 +417,7 @@ public class MainActivity extends Activity {
         LinearLayout autoRow = Ui.row(this);
         TextView autoLabel = Ui.text(this, t("Sinkron pemakaian otomatis (tab hangat)", "Auto-sync usage (warm tabs)"), 14, false);
         autoRow.addView(autoLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Switch asw = new Switch(this);
+        Switch asw = new Switch(this); Ui.styleCompound(asw);
         asw.setChecked("1".equals(Store.setting(this, "usage_auto", "0")));
         asw.setOnCheckedChangeListener((b, checked) -> {
             Store.setSetting(this, "usage_auto", checked ? "1" : "0");
@@ -406,7 +441,10 @@ public class MainActivity extends Activity {
             r.addView(Ui.avatar(this, slot, 40));
             LinearLayout texts = Ui.col(this);
             texts.setPadding(Ui.dp(this, 12), 0, 0, 0);
-            texts.addView(Ui.text(this, Store.slotName(this, slot), 16, true));
+            TextView acctName = Ui.text(this, Store.slotName(this, slot), 16, true);
+            acctName.setSingleLine(true);
+            acctName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            texts.addView(acctName);
             texts.addView(Ui.muted(this, statusLine(slot), 13));
             r.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             Button sync = Ui.button(this, t("Baca pemakaian", "Read usage"), false);
@@ -507,7 +545,10 @@ public class MainActivity extends Activity {
             r.addView(Ui.avatar(this, slot, 40));
             LinearLayout texts = Ui.col(this);
             texts.setPadding(Ui.dp(this, 12), 0, 0, 0);
-            texts.addView(Ui.text(this, Store.slotName(this, slot), 16, true));
+            TextView acctName = Ui.text(this, Store.slotName(this, slot), 16, true);
+            acctName.setSingleLine(true);
+            acctName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            texts.addView(acctName);
             texts.addView(Ui.muted(this, statusLine(slot), 13));
             r.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             Button close = Ui.button(this, t("Tutup tab", "Close tab"), false);
@@ -531,7 +572,7 @@ public class MainActivity extends Activity {
         Button exp = Ui.button(this, t("Ekspor sesi", "Export sessions"), true);
         Ui.setIconText(exp, Ui.I_EXPORT, t("Ekspor sesi", "Export sessions"));
         exp.setOnClickListener(v -> startExport());
-        row.addView(exp);
+        row.addView(exp, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Button imp = Ui.button(this, t("Impor sesi", "Import sessions"), false);
         Ui.setIconText(imp, Ui.I_IMPORT, t("Impor sesi", "Import sessions"));
         imp.setOnClickListener(v -> {
@@ -540,7 +581,7 @@ public class MainActivity extends Activity {
             pick.setType("application/json"); pick.addCategory(Intent.CATEGORY_OPENABLE);
             startActivityForResult(pick, 71);
         });
-        row.addView(imp);
+        row.addView(imp, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         cookieCard.addView(row);
         cookieCard.addView(Ui.muted(this, t("Ekspor berisi cookie muse.ai per akun (tanpa password proxy) dan bisa dienkripsi kata sandi. Jaga file-nya seperti kata sandi.",
                 "Export contains per-account muse.ai cookies (no proxy passwords) and can be password-encrypted. Guard the file like a password."), 12));
@@ -550,10 +591,10 @@ public class MainActivity extends Activity {
     private void startExport() {
         List<Integer> used = usedSlots();
         if (used.isEmpty()) { toast(t("Belum ada akun tertaut", "No linked accounts yet")); return; }
-        EditText pw = new EditText(this);
+        EditText pw = new EditText(this); Ui.input(pw);
         pw.setHint(t("Kata sandi enkripsi (kosongkan bila tanpa enkripsi)", "Encryption password (leave empty for none)"));
         pw.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        new AlertDialog.Builder(this).setTitle(t("Ekspor sesi", "Export sessions")).setView(pw)
+        Ui.dialog(this).setTitle(t("Ekspor sesi", "Export sessions")).setView(pw)
                 .setPositiveButton(t("Lanjut", "Continue"), (d, w) -> {
                     pendingExportPassword = pw.getText().toString();
                     collectExport(used);
@@ -586,7 +627,8 @@ public class MainActivity extends Activity {
         LinearLayout appearance = Ui.cardView(this);
         appearance.addView(Ui.text(this, t("Tampilan, wallpaper, dan tema", "Appearance, wallpaper, and theme"), 17, true));
         appearance.addView(choiceRow(t("Tema", "Theme"), new String[][]{
-                {"dark", "Dark Liquid Glass"}, {"system", t("Sistem", "System")}, {"light", t("Terang", "Light")}}, "theme"));
+                {"light", t("Krem terang", "Cream light")}, {"dark", t("Gelap aurora", "Dark aurora")},
+                {"system", t("Sistem", "System")}}, "theme"));
         appearance.addView(choiceRow("Wallpaper", new String[][]{
                 {"none", t("Polos", "Plain")}, {"aurora", "Aurora"}, {"senja", t("Senja", "Dusk")},
                 {"hutan", t("Hutan", "Forest")}, {"laut", t("Laut", "Sea")}}, "wallpaper"));
@@ -618,7 +660,7 @@ public class MainActivity extends Activity {
         Button setPin = Ui.button(this, pinSet ? t("Ganti PIN", "Change PIN") : t("Pasang PIN", "Set PIN"), true);
         Ui.setIconText(setPin, Ui.I_KEY, pinSet ? t("Ganti PIN", "Change PIN") : t("Pasang PIN", "Set PIN"));
         setPin.setOnClickListener(v -> pinSetupDialog());
-        pinRow.addView(setPin);
+        pinRow.addView(setPin, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (pinSet) {
             Button clearPin = Ui.button(this, t("Hapus PIN", "Remove PIN"), false);
             clearPin.setOnClickListener(v -> {
@@ -627,7 +669,7 @@ public class MainActivity extends Activity {
                 toast(t("PIN dihapus", "PIN removed"));
                 render();
             });
-            pinRow.addView(clearPin);
+            pinRow.addView(clearPin, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
         pinCard.addView(pinRow);
         content.addView(pinCard);
@@ -636,7 +678,7 @@ public class MainActivity extends Activity {
         keep.addView(Ui.text(this, t("Jaga akun tetap hidup", "Keep accounts alive"), 17, true));
         keep.addView(Ui.muted(this, t("Membantu Android tidak menutup tab hangat di latar belakang. Baterai lebih boros saat menyala.",
                 "Helps Android keep warm tabs open in the background. Uses more battery while on."), 13));
-        Switch ksw = new Switch(this);
+        Switch ksw = new Switch(this); Ui.styleCompound(ksw);
         ksw.setChecked("1".equals(Store.setting(this, "keepalive", "0")));
         ksw.setOnCheckedChangeListener((b, checked) -> {
             if (checked && Build.VERSION.SDK_INT >= 33
@@ -670,10 +712,10 @@ public class MainActivity extends Activity {
         Button check = Ui.button(this, t("Cek sekarang", "Check now"), true);
         Ui.setIconText(check, Ui.I_WIFI, t("Cek sekarang", "Check now"));
         check.setOnClickListener(v -> checkVpnIp());
-        vrow.addView(check);
+        vrow.addView(check, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Button checkAcc = Ui.button(this, t("IP per akun (proxy)", "Per-account IP (proxy)"), false);
         checkAcc.setOnClickListener(v -> { startJob("ip", "", usedSlots()); ui.postDelayed(this::showAccountIps, 20000); });
-        vrow.addView(checkAcc);
+        vrow.addView(checkAcc, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f));
         vpn.addView(vrow);
         content.addView(vpn);
 
@@ -698,18 +740,20 @@ public class MainActivity extends Activity {
     private View choiceRow(String label, String[][] options, String key) {
         LinearLayout wrap = Ui.col(this);
         wrap.addView(Ui.muted(this, label, 13));
-        LinearLayout row = Ui.row(this);
         String current = Store.setting(this, key, options[0][0]);
-        for (String[] opt : options) {
+        LinearLayout row = null;
+        for (int i = 0; i < options.length; i++) {
+            if (i % 3 == 0) { row = Ui.row(this); wrap.addView(row); }
+            final String[] opt = options[i];
             Button b = Ui.button(this, opt[1], opt[0].equals(current));
+            b.setTextSize(13);
             b.setOnClickListener(v -> {
                 Store.setSetting(this, key, opt[0]);
                 if ("lang".equals(key) || "theme".equals(key) || "wallpaper".equals(key)) recreate();
                 else render();
             });
-            row.addView(b);
+            row.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
-        wrap.addView(row);
         return wrap;
     }
 
@@ -724,7 +768,7 @@ public class MainActivity extends Activity {
         JSONObject p = Store.proxyRaw(this, key);
         LinearLayout form = Ui.col(this);
         form.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
-        Switch enabled = new Switch(this);
+        Switch enabled = new Switch(this); Ui.styleCompound(enabled);
         enabled.setText(t("Aktif", "Enabled"));
         enabled.setChecked(p.optBoolean("enabled", false));
         form.addView(enabled);
@@ -760,7 +804,7 @@ public class MainActivity extends Activity {
         });
         form.addView(test);
         form.addView(testResult);
-        new AlertDialog.Builder(this).setTitle("Proxy — " + title).setView(form)
+        Ui.dialog(this).setTitle("Proxy — " + title).setView(form)
                 .setPositiveButton(t("Simpan", "Save"), (d, w) -> {
                     try {
                         JSONObject o = new JSONObject();
@@ -780,6 +824,7 @@ public class MainActivity extends Activity {
     private EditText field(LinearLayout form, String hint, String value) {
         EditText e = new EditText(this);
         e.setHint(hint); e.setText(value); e.setSingleLine(true);
+        Ui.input(e);
         form.addView(e);
         return e;
     }
@@ -812,7 +857,7 @@ public class MainActivity extends Activity {
               .append(o.optString("ip", "").isEmpty() ? t("belum terbaca", "not read") : o.optString("ip"))
               .append("\n");
         }
-        new AlertDialog.Builder(this).setTitle(t("IP per akun", "Per-account IP"))
+        Ui.dialog(this).setTitle(t("IP per akun", "Per-account IP"))
                 .setMessage(sb.toString().trim())
                 .setPositiveButton("OK", null).show();
     }
@@ -854,7 +899,7 @@ public class MainActivity extends Activity {
                     } else if (fUrl.isEmpty()) {
                         if (updateText != null) updateText.setText(t("Versi ", "Version ") + latest + t(" tersedia, tapi tanpa aset APK.", " available, but no APK asset."));
                     } else {
-                        new AlertDialog.Builder(this).setTitle(t("Pembaruan tersedia", "Update available"))
+                        Ui.dialog(this).setTitle(t("Pembaruan tersedia", "Update available"))
                                 .setMessage(t("Versi ", "Version ") + fLatest + t(" tersedia. Unduh dan pasang sekarang?",
                                         " is available. Download and install now?"))
                                 .setPositiveButton(t("Unduh", "Download"), (d, w) -> downloadUpdate(fUrl))
@@ -951,10 +996,10 @@ public class MainActivity extends Activity {
                 }
                 JSONObject root = new JSONObject(text);
                 if (root.optBoolean("encrypted", false)) {
-                    EditText pw = new EditText(this);
+                    EditText pw = new EditText(this); Ui.input(pw);
                     pw.setHint(t("Kata sandi berkas ekspor", "Export file password"));
                     pw.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-                    new AlertDialog.Builder(this).setTitle(t("Berkas terenkripsi", "Encrypted file")).setView(pw)
+                    Ui.dialog(this).setTitle(t("Berkas terenkripsi", "Encrypted file")).setView(pw)
                             .setPositiveButton(t("Buka", "Unlock"), (d, w) -> {
                                 try {
                                     String plain = SessionCrypto.decrypt(root, pw.getText().toString().toCharArray());
@@ -1013,7 +1058,7 @@ public class MainActivity extends Activity {
             r.addView(pick);
             form.addView(r);
         }
-        new AlertDialog.Builder(this).setTitle(t("Impor sesi", "Import sessions")).setView(form)
+        Ui.dialog(this).setTitle(t("Impor sesi", "Import sessions")).setView(form)
                 .setPositiveButton(t("Impor", "Import"), (d, w) -> {
                     List<Integer> targets = new ArrayList<>();
                     for (int i = 0; i < sessions.size(); i++) {
@@ -1142,7 +1187,7 @@ public class MainActivity extends Activity {
         EditText input = new EditText(this);
         input.setHint("PIN");
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        AlertDialog dialog = new AlertDialog.Builder(this)
+        AlertDialog dialog = Ui.dialog(this)
                 .setTitle(t("Masukkan PIN", "Enter PIN"))
                 .setMessage(t("Lupa PIN berarti reset data aplikasi (semua sesi login hilang).",
                         "Forgetting the PIN means resetting app data (all login sessions are lost)."))
@@ -1171,7 +1216,7 @@ public class MainActivity extends Activity {
         pin2.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         form.addView(Ui.muted(this, t("Lupa PIN berarti reset data aplikasi (semua sesi login hilang).",
                 "Forgetting the PIN means resetting app data (all login sessions are lost)."), 13));
-        new AlertDialog.Builder(this).setTitle(t("Kunci aplikasi PIN", "App PIN lock")).setView(form)
+        Ui.dialog(this).setTitle(t("Kunci aplikasi PIN", "App PIN lock")).setView(form)
                 .setPositiveButton(t("Simpan", "Save"), (d, w) -> {
                     String a = pin1.getText().toString(), b = pin2.getText().toString();
                     if (a.length() < 4) { toast(t("PIN minimal 4 angka.", "PIN must be at least 4 digits.")); return; }

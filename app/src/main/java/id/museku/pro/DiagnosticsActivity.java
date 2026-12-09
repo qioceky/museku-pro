@@ -31,7 +31,8 @@ public class DiagnosticsActivity extends Activity {
         super.onCreate(saved);
         LinearLayout root = Ui.col(this);
         Ui.applyWallpaper(this, root);
-        root.setPadding(0, Ui.dp(this, 32), 0, 0);
+        root.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        Ui.applyInsets(root);
         TextView title = Ui.text(this, Store.t(this, "Diagnostik probe", "Probe diagnostics"), 22, true);
         title.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 8));
         root.addView(title);

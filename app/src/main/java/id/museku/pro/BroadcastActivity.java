@@ -36,7 +36,8 @@ public class BroadcastActivity extends Activity {
         super.onCreate(saved);
         LinearLayout root = Ui.col(this);
         Ui.applyWallpaper(this, root);
-        root.setPadding(0, Ui.dp(this, 32), 0, 0);
+        root.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        Ui.applyInsets(root);
         TextView title = Ui.text(this, t("Kirim Broadcast", "Send Broadcast"), 22, true);
         title.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
         root.addView(title);
@@ -58,7 +59,9 @@ public class BroadcastActivity extends Activity {
             any = true;
             CheckBox cb = new CheckBox(this);
             cb.setText(Store.slotName(this, slot));
-            cb.setTextColor(Ui.text(this));
+            Ui.styleCompound(cb);
+            cb.setSingleLine(true);
+            cb.setEllipsize(android.text.TextUtils.TruncateAt.END);
             final int s = slot;
             cb.setOnCheckedChangeListener((b, checked) -> { if (checked) selected.add(s); else selected.remove(s); });
             pick.addView(cb);
@@ -71,7 +74,8 @@ public class BroadcastActivity extends Activity {
         EditText message = new EditText(this);
         message.setHint(t("Tulis pesan broadcast…", "Write a broadcast message…"));
         message.setMinLines(4);
-        message.setTextColor(Ui.text(this));
+        Ui.input(message);
+        message.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
         compose.addView(message);
         Button send = Ui.button(this, t("Kirim ke akun terpilih", "Send to selected accounts"), true);
         Ui.setIconText(send, Ui.I_SEND, t("Kirim ke akun terpilih", "Send to selected accounts"));
@@ -85,6 +89,8 @@ public class BroadcastActivity extends Activity {
             status.setText(t("Mengirim…", "Sending…"));
             poll();
         });
+        send.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         compose.addView(send);
         Button saveTpl = Ui.button(this, t("Simpan sebagai template", "Save as template"), false);
         Ui.setIconText(saveTpl, Ui.I_SAVE, t("Simpan sebagai template", "Save as template"));
@@ -95,6 +101,8 @@ public class BroadcastActivity extends Activity {
             toast(t("Template tersimpan", "Template saved"));
             recreate();
         });
+        saveTpl.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         compose.addView(saveTpl);
         status = Ui.muted(this, "", 14);
         compose.addView(status);
@@ -110,6 +118,11 @@ public class BroadcastActivity extends Activity {
                 final int idx = i;
                 String tpl = templates.optString(i);
                 Button b = Ui.button(this, tpl.length() > 60 ? tpl.substring(0, 60) + "…" : tpl, false);
+                b.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+                b.setMaxLines(2);
+                b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                b.setLayoutParams(new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 b.setOnClickListener(v -> message.setText(tpl));
                 b.setOnLongClickListener(v -> {
                     Store.bcTemplateRemove(this, idx);
@@ -134,6 +147,11 @@ public class BroadcastActivity extends Activity {
                 String msg = h.optString("message", "");
                 Button b = Ui.button(this, when + " · " + h.optInt("ok") + "/" + h.optInt("total")
                         + " · " + (msg.length() > 50 ? msg.substring(0, 50) + "…" : msg), false);
+                b.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+                b.setMaxLines(2);
+                b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                b.setLayoutParams(new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 b.setOnClickListener(v -> message.setText(msg));
                 histCard.addView(b);
             }

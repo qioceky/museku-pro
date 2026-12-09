@@ -20,10 +20,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".BroadcastActivity" android:exported="false" android:label="Kirim Broadcast" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".TalkActivity" android:exported="false" android:label="Muse Talk" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".DiagnosticsActivity" android:exported="false" android:label="Diagnostik" />
-        <activity android:name=".DownloadLogActivity" android:exported="false" android:label="Log unduhan" />
+        <activity android:name=".BroadcastActivity" android:exported="false" android:label="Kirim Broadcast" android:windowSoftInputMode="adjustResize" android:theme="@style/SubTheme" />
+        <activity android:name=".TalkActivity" android:exported="false" android:label="Muse Talk" android:windowSoftInputMode="adjustResize" android:theme="@style/SubTheme" />
+        <activity android:name=".DiagnosticsActivity" android:exported="false" android:label="Diagnostik" android:theme="@style/SubTheme" />
+        <activity android:name=".DownloadLogActivity" android:exported="false" android:label="Log unduhan" android:theme="@style/SubTheme" />
         <service android:name=".BroadcastService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".KeepAliveService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"

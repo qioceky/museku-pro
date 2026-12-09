@@ -7,6 +7,13 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.content.res.ColorStateList;
+import android.view.WindowInsets;
+import android.widget.CheckBox;
+import android.widget.CompoundButton;
+import android.widget.EditText;
+import android.widget.Switch;
 import android.os.Build;
 import android.text.Spannable;
 import android.text.SpannableString;
@@ -20,7 +27,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.File;
 
-/** Helper UI programatik + tema Dark Liquid Glass + ikon Font Awesome. */
+/** Helper UI programatik: krem/violet (terang) + aurora (gelap) + ikon Font Awesome. */
 public final class Ui {
     private Ui() {}
 
@@ -60,20 +67,26 @@ public final class Ui {
         b.setText(s);
     }
 
+    // Palet terukur gaya Musenatix, digambar ulang dengan kode sendiri.
+    public static final int CREAM = 0xFFFAF7F2, CARD_LIGHT = 0xFFFFFFFF, STROKE_LIGHT = 0xFFF1E9E0;
+    public static final int TEXT_DARK = 0xFF2B2320, MUTED_LIGHT = 0xFF9A8B81, SUBTITLE = 0xFFA08B7D;
+    public static final int VIOLET = 0xFF6C3CE9, VIOLET_END = 0xFF8B5CF6, GLOW = 0xFFEFE6FF;
+    public static final int HAIRLINE = 0xFFD9C8F5, AVATAR_RING = 0xFFF6F1EA, AURORA_BG = 0xFF14101F;
+    public static final int ACCENT = VIOLET;
+    public static final int ACCENT2 = VIOLET_END;
+
     public static boolean dark(Context c) {
-        String m = Store.setting(c, "theme", "dark"); // default: Dark Liquid Glass
+        String m = Store.setting(c, "theme", "light"); // default baru: krem terang
         if ("dark".equals(m)) return true;
         if ("light".equals(m)) return false;
         return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
-    public static int bg(Context c) { return dark(c) ? 0xFF0B1026 : 0xFFF3F6FB; }
-    /** Warna kartu kaca: tembus pandang agar gradasi/wallpaper di belakang terlihat. */
-    public static int card(Context c) { return dark(c) ? 0x2EFFFFFF : 0xB8FFFFFF; }
-    public static int glassStroke(Context c) { return dark(c) ? 0x59FFFFFF : 0x660F172A; }
-    public static int text(Context c) { return dark(c) ? 0xFFF4F7FF : 0xFF1F2430; }
-    public static int muted(Context c) { return dark(c) ? 0xFFB9C4DE : 0xFF64748B; }
-    public static final int ACCENT = 0xFF6366F1;
-    public static final int ACCENT2 = 0xFF14B8A6;
+    public static int bg(Context c) { return dark(c) ? AURORA_BG : CREAM; }
+    public static int card(Context c) { return dark(c) ? 0x24FFFFFF : CARD_LIGHT; }
+    public static int glassStroke(Context c) { return dark(c) ? 0x33FFFFFF : STROKE_LIGHT; }
+    public static int text(Context c) { return dark(c) ? 0xFFFFFFFF : TEXT_DARK; }
+    public static int muted(Context c) { return dark(c) ? 0xB3FFFFFF : MUTED_LIGHT; }
+    public static int subtitle(Context c) { return dark(c) ? 0x99FFFFFF : SUBTITLE; }
     public static int dp(Context c, int v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
     public static GradientDrawable rounded(int color, float radiusDp, Context c) {
@@ -81,24 +94,100 @@ public final class Ui {
         g.setColor(color); g.setCornerRadius(dp(c, (int) radiusDp));
         return g;
     }
-    /** Latar kaca: isian tembus pandang + garis putih tipis. */
+    /** Permukaan kartu: putih krem di terang, tembus pandang di aurora gelap. Tanpa blur diri. */
     public static GradientDrawable glass(Context c, float radiusDp) {
         GradientDrawable g = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                dark(c) ? new int[]{0x38FFFFFF, 0x14FFFFFF} : new int[]{0xCFFFFFFF, 0x8CFFFFFF});
+                dark(c) ? new int[]{0x2BFFFFFF, 0x17FFFFFF} : new int[]{0xFFFFFFFF, 0xFFFFFDF9});
         g.setCornerRadius(dp(c, (int) radiusDp));
         g.setStroke(Math.max(1, dp(c, 1)), glassStroke(c));
         return g;
     }
-    /** Blur asli (RenderEffect) untuk lapisan dekoratif di Android 12+; di bawahnya tanpa blur. */
-    public static void blurBackdrop(View v, float radiusPx) {
-        if (Build.VERSION.SDK_INT >= 31) {
-            try { v.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
-                    radiusPx, radiusPx, android.graphics.Shader.TileMode.CLAMP)); }
-            catch (Exception ignored) {}
-        }
+    /** Dialog mengikuti tema aplikasi (bukan tema sistem), dengan animasi pop. */
+    public static android.app.AlertDialog.Builder dialog(Context c) {
+        return new android.app.AlertDialog.Builder(c, dark(c) ? R.style.DialogDark : R.style.DialogLight);
     }
-
+    /** Padding root mengikuti status bar + gesture bar sungguhan. */
+    public static void applyInsets(View root) {
+        final int l = root.getPaddingLeft(), t = root.getPaddingTop();
+        final int r = root.getPaddingRight(), b = root.getPaddingBottom();
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+            v.setPadding(l + bars.left, t + bars.top, r + bars.right, b + bars.bottom);
+            return insets;
+        });
+        root.requestApplyInsets();
+    }
+    /** Logo MuseKu gambar sendiri: kotak violet membulat + huruf M putih. */
+    public static ImageView logo(Context c, int sizeDp) {
+        ImageView iv = new ImageView(c);
+        int s = dp(c, sizeDp);
+        iv.setLayoutParams(new LinearLayout.LayoutParams(s, s));
+        iv.setContentDescription("MuseKu Pro");
+        int px = 192;
+        Bitmap bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(bmp);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new android.graphics.LinearGradient(0, 0, px, px, VIOLET, VIOLET_END,
+                android.graphics.Shader.TileMode.CLAMP));
+        cv.drawRoundRect(0, 0, px, px, px * 0.30f, px * 0.30f, p);
+        p.setShader(null); p.setColor(Color.WHITE);
+        p.setTextSize(px * 0.58f); p.setTextAlign(android.graphics.Paint.Align.CENTER);
+        p.setTypeface(Typeface.DEFAULT_BOLD);
+        cv.drawText("M", px / 2f, px * 0.71f, p);
+        iv.setImageBitmap(bmp);
+        return iv;
+    }
+    /** Tombol ikon lingkaran (header): label lewat contentDescription + tooltip. */
+    public static Button iconButton(Context c, String code, String description, boolean primary) {
+        Button b = new Button(c);
+        b.setText(code); b.setTypeface(fa(c)); b.setTextSize(17); b.setAllCaps(false);
+        b.setTextColor(primary ? Color.WHITE : (dark(c) ? Color.WHITE : VIOLET));
+        b.setContentDescription(description);
+        if (Build.VERSION.SDK_INT >= 26) b.setTooltipText(description);
+        if (primary) {
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{VIOLET, VIOLET_END});
+            g.setCornerRadius(dp(c, 22)); b.setBackground(g);
+        } else {
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(dark(c) ? 0x24FFFFFF : GLOW);
+            g.setCornerRadius(dp(c, 22));
+            g.setStroke(Math.max(1, dp(c, 1)), dark(c) ? 0x33FFFFFF : HAIRLINE);
+            b.setBackground(g);
+        }
+        b.setPadding(0, 0, 0, 0);
+        b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(c, 44), dp(c, 44));
+        lp.setMargins(dp(c, 8), 0, 0, 0); b.setLayoutParams(lp);
+        return b;
+    }
+    /** Gaya kolom isian: kartu membulat + garis krem/hairline. */
+    public static void input(EditText e) {
+        Context c = e.getContext();
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(dark(c) ? 0x1FFFFFFF : 0xFFFFFDF9);
+        g.setCornerRadius(dp(c, 16));
+        g.setStroke(Math.max(1, dp(c, 1)), dark(c) ? 0x33FFFFFF : STROKE_LIGHT);
+        e.setBackground(g);
+        e.setTextColor(text(c));
+        e.setHintTextColor(muted(c));
+        e.setPadding(dp(c, 14), dp(c, 10), dp(c, 14), dp(c, 10));
+    }
+    public static void styleCompound(CompoundButton b) {
+        Context c = b.getContext();
+        ColorStateList tint = new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{VIOLET, dark(c) ? 0x66FFFFFF : 0xFFD8CCC2});
+        b.setButtonTintList(tint);
+        if (b instanceof Switch) {
+            ((Switch) b).setThumbTintList(new ColorStateList(
+                    new int[][]{{android.R.attr.state_checked}, {}},
+                    new int[]{Color.WHITE, dark(c) ? 0xFFB9B0C4 : Color.WHITE}));
+            ((Switch) b).setTrackTintList(tint);
+        }
+        b.setTextColor(text(c));
+    }
     public static LinearLayout col(Context c) {
         LinearLayout l = new LinearLayout(c); l.setOrientation(LinearLayout.VERTICAL); return l;
     }
@@ -116,14 +205,21 @@ public final class Ui {
     }
     public static Button button(Context c, String s, boolean primary) {
         Button b = new Button(c); b.setText(s); b.setAllCaps(false); b.setTextSize(14);
-        b.setTextColor(primary ? Color.WHITE : text(c));
+        b.setTextColor(primary ? Color.WHITE : (dark(c) ? Color.WHITE : VIOLET));
+        b.setSingleLine(false);
+        b.setEllipsize(null);
+        b.setMinHeight(dp(c, 48));
         if (primary) {
             GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                    new int[]{ACCENT, ACCENT2});
+                    new int[]{VIOLET, VIOLET_END});
             g.setCornerRadius(dp(c, 20));
             b.setBackground(g);
         } else {
-            b.setBackground(glass(c, 20));
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(dark(c) ? 0x24FFFFFF : GLOW);
+            g.setCornerRadius(dp(c, 20));
+            g.setStroke(Math.max(1, dp(c, 1)), dark(c) ? 0x33FFFFFF : HAIRLINE);
+            b.setBackground(g);
         }
         b.setPadding(dp(c, 16), dp(c, 8), dp(c, 16), dp(c, 8));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -146,6 +242,12 @@ public final class Ui {
         int s = dp(c, sizeDp);
         iv.setLayoutParams(new LinearLayout.LayoutParams(s, s));
         iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable ring = new GradientDrawable();
+        ring.setShape(GradientDrawable.OVAL);
+        ring.setColor(dark(c) ? 0x24FFFFFF : GLOW);
+        ring.setStroke(Math.max(2, dp(c, 2)), dark(c) ? 0x40FFFFFF : AVATAR_RING);
+        iv.setBackground(ring);
+        iv.setPadding(dp(c, 3), dp(c, 3), dp(c, 3), dp(c, 3));
         File f = Store.displayAvatar(c, slot);
         Bitmap bmp = f != null ? BitmapFactory.decodeFile(f.getAbsolutePath()) : null;
         if (bmp != null) {
@@ -157,7 +259,6 @@ public final class Ui {
                 }
             });
         } else {
-            iv.setBackground(rounded(dark(c) ? 0x33FFFFFF : 0xFFEEF2FF, sizeDp / 2f, c));
             iv.setImageBitmap(letterBitmap(Store.slotName(c, slot)));
         }
         return iv;
@@ -166,15 +267,15 @@ public final class Ui {
         int s = 128; Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
         android.graphics.Canvas cv = new android.graphics.Canvas(b);
         android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        p.setColor(0xFF818CF8); p.setTextSize(64); p.setTextAlign(android.graphics.Paint.Align.CENTER);
+        p.setColor(VIOLET); p.setTextSize(64); p.setTextAlign(android.graphics.Paint.Align.CENTER);
         p.setTypeface(Typeface.DEFAULT_BOLD);
         String ch = name.trim().isEmpty() ? "M" : name.trim().substring(0, 1).toUpperCase();
         cv.drawText(ch, s / 2f, s / 2f + 22, p);
         return b;
     }
     /**
-     * Latar: wallpaper khusus / gradasi pilihan / mesh Dark Liquid Glass bawaan.
-     * Kartu kaca tembus pandang di atasnya, jadi wallpaper tetap terlihat.
+     * Latar: wallpaper khusus, gradasi pilihan, krem terang, atau aurora gelap
+     * (dasar #14101F + cahaya radial violet/teal/pink + overlay tipis).
      */
     public static void applyWallpaper(Context c, View root) {
         String wp = Store.setting(c, "wallpaper", "none");
@@ -183,20 +284,50 @@ public final class Ui {
             Bitmap bmp = f.exists() ? BitmapFactory.decodeFile(f.getAbsolutePath()) : null;
             if (bmp != null) { root.setBackground(new android.graphics.drawable.BitmapDrawable(c.getResources(), bmp)); return; }
         }
+        if ("none".equals(wp)) {
+            root.setBackground(dark(c) ? aurora(c) : creamGlow(c));
+            return;
+        }
         int[] colors;
         switch (wp) {
-            case "aurora": colors = new int[]{0xFF1E3A8A, 0xFF6D28D9, 0xFF0F766E}; break;
-            case "senja": colors = new int[]{0xFF7C2D12, 0xFF9D174D, 0xFF4C1D95}; break;
-            case "hutan": colors = new int[]{0xFF14532D, 0xFF166534, 0xFF365314}; break;
-            case "laut": colors = new int[]{0xFF0C4A6E, 0xFF0369A1, 0xFF155E75}; break;
-            default:
-                // mesh gelap biru→ungu→toska (Dark Liquid Glass) / terang lembut
-                colors = dark(c)
-                        ? new int[]{0xFF0B1026, 0xFF1D1B4B, 0xFF3B1470, 0xFF0F3D3E}
-                        : new int[]{0xFFF3F6FB, 0xFFE0E7FF, 0xFFCCFBF1};
-                break;
+            case "aurora": root.setBackground(aurora(c)); return;
+            case "senja": colors = dark(c) ? new int[]{0xFF2B1220, 0xFF7C2D4E, 0xFF3B1470}
+                    : new int[]{0xFFFFF3E6, 0xFFFFE3EC, 0xFFEFE6FF}; break;
+            case "hutan": colors = dark(c) ? new int[]{0xFF0C2118, 0xFF14532D, 0xFF123B2A}
+                    : new int[]{0xFFF2F8EE, 0xFFE2F2DC, 0xFFFAF7F2}; break;
+            case "laut": colors = dark(c) ? new int[]{0xFF0A1B2E, 0xFF0C4A6E, 0xFF123B4F}
+                    : new int[]{0xFFEFF7FB, 0xFFDFF1F7, 0xFFEFE6FF}; break;
+            default: root.setBackground(dark(c) ? aurora(c) : creamGlow(c)); return;
         }
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
-        root.setBackground(g);
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors));
+    }
+    private static GradientDrawable radial(int color, float cx, float cy, int radiusDp, Context c) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.RECTANGLE);
+        g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        g.setGradientCenter(cx, cy);
+        g.setGradientRadius(dp(c, radiusDp));
+        g.setColors(new int[]{color, color & 0x00FFFFFF});
+        return g;
+    }
+    private static LayerDrawable aurora(Context c) {
+        GradientDrawable base = new GradientDrawable();
+        base.setColor(AURORA_BG);
+        GradientDrawable overlay = new GradientDrawable();
+        overlay.setColor(0x6614101F);
+        return new LayerDrawable(new android.graphics.drawable.Drawable[]{
+                base,
+                radial(0xD97C4DFF, 0.08f, 0.0f, 1100, c),
+                radial(0xBF0EA5B7, 1.0f, 0.26f, 1050, c),
+                radial(0x8CDB2777, 0.55f, 1.08f, 1250, c),
+                overlay});
+    }
+    private static LayerDrawable creamGlow(Context c) {
+        GradientDrawable base = new GradientDrawable();
+        base.setColor(CREAM);
+        return new LayerDrawable(new android.graphics.drawable.Drawable[]{
+                base,
+                radial(0x66EFE6FF, 0.05f, 0.0f, 700, c),
+                radial(0x40F6E8FF, 1.0f, 0.9f, 800, c)});
     }
 }
