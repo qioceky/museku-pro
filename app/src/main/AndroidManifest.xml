@@ -23,7 +23,7 @@
         <activity android:name=".BroadcastActivity" android:exported="false" android:label="Kirim Broadcast" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".TalkActivity" android:exported="false" android:label="Muse Talk" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".DiagnosticsActivity" android:exported="false" android:label="Diagnostik" />
-        <activity android:name=".DownloadLogActivity" android:exported="false" android:label="Log Unduhan" />
+        <activity android:name=".DownloadLogActivity" android:exported="false" android:label="Log unduhan" />
         <service android:name=".BroadcastService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".KeepAliveService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"

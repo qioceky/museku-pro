@@ -63,16 +63,18 @@ public class BroadcastActivity extends Activity {
             cb.setOnCheckedChangeListener((b, checked) -> { if (checked) selected.add(s); else selected.remove(s); });
             pick.addView(cb);
         }
-        if (!any) pick.addView(Ui.muted(this, t("Belum ada akun tertaut.", "No linked accounts yet."), 14));
+        if (!any) pick.addView(Ui.muted(this, t("Belum ada akun tertaut", "No linked accounts yet"), 14));
         content.addView(pick);
 
         LinearLayout compose = Ui.cardView(this);
+        compose.addView(Ui.text(this, t("Pesan", "Message"), 16, true));
         EditText message = new EditText(this);
         message.setHint(t("Tulis pesan broadcast…", "Write a broadcast message…"));
         message.setMinLines(4);
         message.setTextColor(Ui.text(this));
         compose.addView(message);
         Button send = Ui.button(this, t("Kirim ke akun terpilih", "Send to selected accounts"), true);
+        Ui.setIconText(send, Ui.I_SEND, t("Kirim ke akun terpilih", "Send to selected accounts"));
         send.setOnClickListener(v -> {
             String text = message.getText().toString().trim();
             if (text.isEmpty()) { toast(t("Tulis pesan dulu.", "Write a message first.")); return; }
@@ -84,9 +86,59 @@ public class BroadcastActivity extends Activity {
             poll();
         });
         compose.addView(send);
+        Button saveTpl = Ui.button(this, t("Simpan sebagai template", "Save as template"), false);
+        Ui.setIconText(saveTpl, Ui.I_SAVE, t("Simpan sebagai template", "Save as template"));
+        saveTpl.setOnClickListener(v -> {
+            String text = message.getText().toString().trim();
+            if (text.isEmpty()) { toast(t("Tulis pesan dulu.", "Write a message first.")); return; }
+            Store.bcTemplateAdd(this, text);
+            toast(t("Template tersimpan", "Template saved"));
+            recreate();
+        });
+        compose.addView(saveTpl);
         status = Ui.muted(this, "", 14);
         compose.addView(status);
         content.addView(compose);
+
+        JSONArray templates = Store.bcTemplates(this);
+        if (templates.length() > 0) {
+            LinearLayout tplCard = Ui.cardView(this);
+            tplCard.addView(Ui.text(this, t("Template pesan", "Message templates"), 16, true));
+            tplCard.addView(Ui.muted(this, t("Ketuk untuk memakai, ketuk lama untuk menghapus.",
+                    "Tap to use, long-press to delete."), 12));
+            for (int i = 0; i < templates.length(); i++) {
+                final int idx = i;
+                String tpl = templates.optString(i);
+                Button b = Ui.button(this, tpl.length() > 60 ? tpl.substring(0, 60) + "…" : tpl, false);
+                b.setOnClickListener(v -> message.setText(tpl));
+                b.setOnLongClickListener(v -> {
+                    Store.bcTemplateRemove(this, idx);
+                    toast(t("Template dihapus", "Template deleted"));
+                    recreate();
+                    return true;
+                });
+                tplCard.addView(b);
+            }
+            content.addView(tplCard);
+        }
+
+        JSONArray history = Store.bcHistory(this);
+        if (history.length() > 0) {
+            LinearLayout histCard = Ui.cardView(this);
+            histCard.addView(Ui.text(this, t("Riwayat broadcast", "Broadcast history"), 16, true));
+            for (int i = history.length() - 1; i >= 0; i--) {
+                JSONObject h = history.optJSONObject(i);
+                if (h == null) continue;
+                String when = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
+                        .format(new Date(h.optLong("at", 0)));
+                String msg = h.optString("message", "");
+                Button b = Ui.button(this, when + " · " + h.optInt("ok") + "/" + h.optInt("total")
+                        + " · " + (msg.length() > 50 ? msg.substring(0, 50) + "…" : msg), false);
+                b.setOnClickListener(v -> message.setText(msg));
+                histCard.addView(b);
+            }
+            content.addView(histCard);
+        }
         setContentView(root);
     }
     private void poll() {
@@ -101,7 +153,7 @@ public class BroadcastActivity extends Activity {
                 JSONArray results = st.optJSONArray("results");
                 if (results != null) for (int i = 0; i < results.length(); i++) {
                     JSONObject r = results.optJSONObject(i);
-                    if (r != null) sb.append(r.optBoolean("ok", false) ? "✓ " : "✗ ")
+                    if (r != null) sb.append(r.optBoolean("ok", false) ? "OK · " : t("Gagal · ", "Failed · "))
                             .append(r.optString("name")).append(" — ").append(r.optString("detail")).append("\n");
                 }
                 status.setText(sb.toString().trim());

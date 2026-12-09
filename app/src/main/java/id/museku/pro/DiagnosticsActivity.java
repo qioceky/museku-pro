@@ -53,7 +53,7 @@ public class DiagnosticsActivity extends Activity {
         }
         if (!any) {
             LinearLayout c = Ui.cardView(this);
-            c.addView(Ui.muted(this, Store.t(this, "Probe belum pernah dijalankan. Jalankan Baca usage atau Broadcast dulu.",
+            c.addView(Ui.muted(this, Store.t(this, "Probe belum pernah dijalankan. Jalankan Baca pemakaian atau Broadcast dulu.",
                     "No probe has run yet. Run Read usage or Broadcast first."), 14));
             content.addView(c);
         }

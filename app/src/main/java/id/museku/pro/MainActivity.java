@@ -27,6 +27,14 @@ import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
+import android.graphics.drawable.Icon;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.File;
@@ -51,15 +59,24 @@ public class MainActivity extends Activity {
     private String pendingSaf = ""; // export|import
     private TextView vpnText;
     private TextView updateText;
+    private String searchQuery = "";
+    private String pendingExportPassword = "";
+    private static boolean pinUnlocked = false;
+
+    String appVersion() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Exception e) { return "1.1.0"; }
+    }
 
     private String t(String id, String en) { return Store.t(this, id, en); }
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         buildUi();
+        maybePinGate();
         if ("1".equals(Store.setting(this, "keepalive", "0"))) startKeepAlive();
     }
-    @Override protected void onResume() { super.onResume(); render(); }
+    @Override protected void onResume() { super.onResume(); render(); maybeAutoSyncUsage(); }
 
     private void buildUi() {
         LinearLayout root = Ui.col(this);
@@ -68,15 +85,23 @@ public class MainActivity extends Activity {
         Ui.applyWallpaper(this, root);
 
         LinearLayout header = Ui.row(this);
-        header.setPadding(Ui.dp(this, 20), Ui.dp(this, 36), Ui.dp(this, 16), Ui.dp(this, 8));
+        header.setBackground(Ui.glass(this, 28));
+        Ui.blurBackdrop(header, 24f);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.setMargins(Ui.dp(this, 12), Ui.dp(this, 36), Ui.dp(this, 12), Ui.dp(this, 8));
+        header.setLayoutParams(hlp);
+        header.setPadding(Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
         LinearLayout titles = Ui.col(this);
         titles.addView(Ui.text(this, "MuseKu Pro", 24, true));
         titles.addView(Ui.muted(this, t("Semua akun Muse, satu tempat", "All your Muse accounts, one place"), 13));
         header.addView(titles, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Button talk = Ui.button(this, "Muse Talk", true);
+        Ui.setIconText(talk, Ui.I_COMMENTS, "Muse Talk");
         talk.setOnClickListener(v -> startActivity(new Intent(this, TalkActivity.class)));
         header.addView(talk);
         Button bc = Ui.button(this, "Broadcast", false);
+        Ui.setIconText(bc, Ui.I_BULLHORN, "Broadcast");
         bc.setOnClickListener(v -> startActivity(new Intent(this, BroadcastActivity.class)));
         header.addView(bc);
         root.addView(header);
@@ -89,15 +114,26 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         navBar = Ui.row(this);
-        navBar.setBackground(Ui.rounded(Ui.card(this), 0, this));
-        navBar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 20));
+        navBar.setBackground(Ui.glass(this, 28));
+        Ui.blurBackdrop(navBar, 24f);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        nlp.setMargins(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 24));
+        navBar.setLayoutParams(nlp);
+        navBar.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
         String[] labels = {t("Akun", "Accounts"), "Monitor", t("Sesi", "Sessions"), t("Pengaturan", "Settings")};
+        String[] icons = {Ui.I_USERS, Ui.I_GAUGE, Ui.I_LAYERS, Ui.I_GEAR};
         for (int i = 0; i < 4; i++) {
             final int idx = i;
-            Button b = new Button(this);
-            b.setText(labels[i]); b.setAllCaps(false); b.setTextSize(13);
-            b.setOnClickListener(v -> { tab = idx; render(); });
-            navBar.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout cell = Ui.col(this);
+            cell.setGravity(Gravity.CENTER);
+            cell.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+            cell.addView(Ui.icon(this, icons[i], 18, Ui.muted(this)));
+            TextView lab = Ui.muted(this, labels[i], 12);
+            lab.setGravity(Gravity.CENTER);
+            cell.addView(lab);
+            cell.setOnClickListener(v -> { tab = idx; render(); });
+            navBar.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
         root.addView(navBar);
         setContentView(root);
@@ -106,9 +142,11 @@ public class MainActivity extends Activity {
     private void render() {
         if (content == null) return;
         for (int i = 0; i < navBar.getChildCount(); i++) {
-            Button b = (Button) navBar.getChildAt(i);
-            b.setBackground(Ui.rounded(i == tab ? Ui.ACCENT : Ui.card(this), 14, this));
-            b.setTextColor(i == tab ? 0xFFFFFFFF : Ui.text(this));
+            LinearLayout cell = (LinearLayout) navBar.getChildAt(i);
+            boolean active = i == tab;
+            cell.setBackground(active ? Ui.rounded(Ui.ACCENT, 20, this) : null);
+            ((TextView) cell.getChildAt(0)).setTextColor(active ? 0xFFFFFFFF : Ui.muted(this));
+            ((TextView) cell.getChildAt(1)).setTextColor(active ? 0xFFFFFFFF : Ui.muted(this));
         }
         content.removeAllViews();
         switch (tab) {
@@ -124,6 +162,32 @@ public class MainActivity extends Activity {
         boolean grid = !"list".equals(Store.setting(this, "layout", "grid"));
         List<Integer> used = new ArrayList<>(), free = new ArrayList<>();
         for (int i = 1; i <= Store.SLOT_TOTAL; i++) (Store.slotUsed(this, i) ? used : free).add(i);
+        used.sort((a, b) -> Boolean.compare(Store.slotFav(this, b), Store.slotFav(this, a)));
+        if (!searchQuery.trim().isEmpty()) {
+            String q = searchQuery.trim().toLowerCase();
+            used.removeIf(slot -> !Store.slotName(this, slot).toLowerCase().contains(q)
+                    && !String.valueOf(slot).equals(q));
+        }
+        LinearLayout searchCard = Ui.cardView(this);
+        LinearLayout searchRow = Ui.row(this);
+        searchRow.addView(Ui.icon(this, Ui.I_SEARCH, 16, Ui.muted(this)));
+        EditText search = new EditText(this);
+        search.setHint(t("Cari akun…", "Search accounts…"));
+        search.setText(searchQuery);
+        search.setSelection(searchQuery.length());
+        search.setTextColor(Ui.text(this));
+        search.setSingleLine(true);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(Editable e) {
+                String v = e.toString();
+                if (!v.equals(searchQuery)) { searchQuery = v; ui.postDelayed(() -> { if (tab == 0) render(); }, 350); }
+            }
+        });
+        searchRow.addView(search, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        searchCard.addView(searchRow);
+        content.addView(searchCard);
         TextView head = Ui.muted(this, t("AKUN TERTAUT DI PERANGKAT INI", "ACCOUNTS LINKED ON THIS DEVICE")
                 + " · " + used.size() + "/" + Store.SLOT_TOTAL, 12);
         head.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 4));
@@ -139,7 +203,8 @@ public class MainActivity extends Activity {
             for (int slot : used) content.addView(accountRow(slot));
             if (!free.isEmpty()) {
                 LinearLayout card = Ui.cardView(this);
-                Button add = Ui.button(this, "+ " + t("Tambahkan Akun", "Add Account"), true);
+                Button add = Ui.button(this, t("Tambahkan akun", "Add Account"), true);
+                Ui.setIconText(add, Ui.I_PLUS, t("Tambahkan akun", "Add Account"));
                 int next = free.get(0);
                 add.setOnClickListener(v -> openSlot(next));
                 card.addView(add);
@@ -158,13 +223,14 @@ public class MainActivity extends Activity {
     private View accountCell(int slot) {
         LinearLayout cell = Ui.col(this);
         cell.setGravity(Gravity.CENTER_HORIZONTAL);
-        cell.setBackground(Ui.rounded(Ui.card(this), 18, this));
+        cell.setBackground(Ui.glass(this, 24));
         cell.setPadding(Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12));
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
         lp.width = 0; lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
         lp.setMargins(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
         cell.setLayoutParams(lp);
         cell.addView(Ui.avatar(this, slot, 52));
+        if (Store.slotFav(this, slot)) cell.addView(Ui.icon(this, Ui.I_STAR, 12, 0xFFF59E0B));
         TextView name = Ui.text(this, Store.slotName(this, slot), 13, true);
         name.setGravity(Gravity.CENTER); name.setMaxLines(1);
         cell.addView(name);
@@ -192,14 +258,13 @@ public class MainActivity extends Activity {
     private View addCell(int next) {
         LinearLayout cell = Ui.col(this);
         cell.setGravity(Gravity.CENTER_HORIZONTAL);
-        cell.setBackground(Ui.rounded(Ui.card(this), 18, this));
+        cell.setBackground(Ui.glass(this, 24));
         cell.setPadding(Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12));
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
         lp.width = 0; lp.columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f);
         lp.setMargins(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
         cell.setLayoutParams(lp);
-        TextView plus = Ui.text(this, "+", 34, true);
-        plus.setTextColor(Ui.ACCENT); plus.setGravity(Gravity.CENTER);
+        TextView plus = Ui.icon(this, Ui.I_PLUS_CIRCLE, 34, Ui.ACCENT);
         cell.addView(plus);
         cell.addView(Ui.muted(this, t("Tambah", "Add"), 12));
         cell.setOnClickListener(v -> openSlot(next));
@@ -213,6 +278,7 @@ public class MainActivity extends Activity {
         else base = t("Diam", "Idle");
         JSONObject p = Store.proxy(this, slot);
         if (p.optBoolean("enabled", false)) base += " · proxy";
+        if (Store.slotDesktop(this, slot)) base += " · " + t("desktop", "desktop");
         return base;
     }
     private void openSlot(int slot) {
@@ -223,28 +289,38 @@ public class MainActivity extends Activity {
     private void slotMenu(int slot) {
         String[] items = {
             t("Buka akun", "Open account"),
-            t("Ganti nama slot", "Rename slot"),
-            t("Pasang custom avatar", "Set custom avatar"),
-            t("Hapus custom avatar", "Remove custom avatar"),
+            t("Ganti nama akun", "Rename account"),
+            Store.slotFav(this, slot) ? t("Lepas sematan favorit", "Unpin favorite") : t("Sematkan favorit", "Pin favorite"),
+            Store.slotDesktop(this, slot) ? t("Mode desktop: mati", "Desktop mode: off") : t("Mode desktop: nyala", "Desktop mode: on"),
+            t("Tambah pintasan di launcher", "Add launcher shortcut"),
+            t("Pasang avatar khusus", "Set custom avatar"),
+            t("Hapus avatar khusus", "Remove custom avatar"),
             t("Proxy akun ini", "Proxy for this account"),
-            t("Reset slot (hapus login)", "Reset slot (delete login)"),
+            t("Reset akun (hapus login)", "Reset account (delete login)"),
         };
         new AlertDialog.Builder(this).setTitle(Store.slotName(this, slot))
                 .setItems(items, (d, which) -> {
                     switch (which) {
                         case 0: openSlot(slot); break;
                         case 1: renameSlot(slot); break;
-                        case 2: pickAvatar(slot); break;
-                        case 3: Store.customAvatarFile(this, slot).delete(); render(); break;
-                        case 4: proxyDialog("slot" + slot, Store.slotName(this, slot)); break;
-                        case 5: confirmReset(slot); break;
+                        case 2: Store.setSlotFav(this, slot, !Store.slotFav(this, slot)); render(); break;
+                        case 3:
+                            Store.setSlotDesktop(this, slot, !Store.slotDesktop(this, slot));
+                            toast(t("Mode desktop diubah. Buka ulang akun agar berlaku.",
+                                    "Desktop mode changed. Reopen the account to apply."));
+                            render(); break;
+                        case 4: pinShortcut(slot); break;
+                        case 5: pickAvatar(slot); break;
+                        case 6: Store.customAvatarFile(this, slot).delete(); render(); break;
+                        case 7: proxyDialog("slot" + slot, Store.slotName(this, slot)); break;
+                        case 8: confirmReset(slot); break;
                     }
                 }).show();
     }
     private void renameSlot(int slot) {
         EditText input = new EditText(this);
         input.setText(Store.slotName(this, slot));
-        new AlertDialog.Builder(this).setTitle(t("Nama slot", "Slot name")).setView(input)
+        new AlertDialog.Builder(this).setTitle(t("Nama akun", "Account name")).setView(input)
                 .setPositiveButton(t("Simpan", "Save"), (d, w) -> {
                     Store.setSlotName(this, slot, input.getText().toString().trim());
                     render();
@@ -252,8 +328,8 @@ public class MainActivity extends Activity {
     }
     private void confirmReset(int slot) {
         new AlertDialog.Builder(this).setTitle(t("Reset ", "Reset ") + Store.slotName(this, slot) + "?")
-                .setMessage(t("Semua data login, cookie, dan penyimpanan slot ini akan dihapus. Slot lain tidak terpengaruh.",
-                        "All login data, cookies, and storage for this slot will be deleted. Other slots are not affected."))
+                .setMessage(t("Semua data login, cookie, dan penyimpanan akun ini akan dihapus. Akun lain tidak terpengaruh.",
+                        "All login data, cookies, and storage for this account will be deleted. Other accounts are not affected."))
                 .setPositiveButton("Reset", (d, w) -> {
                     Intent i = new Intent(BaseAccountActivity.ACTION_RESET);
                     i.setPackage(getPackageName()); i.putExtra("slot", slot);
@@ -275,21 +351,23 @@ public class MainActivity extends Activity {
     private void renderMonitor() {
         LinearLayout card = Ui.cardView(this);
         card.addView(Ui.text(this, t("Pemakaian & status akun", "Account usage & status"), 17, true));
-        card.addView(Ui.muted(this, t("Probe membaca seksi Usage di halaman Muse tiap akun. Hasil jujur: bila tidak terbaca, ditampilkan apa adanya.",
+        card.addView(Ui.muted(this, t("Probe membaca seksi pemakaian di halaman Muse tiap akun. Hasil jujur: bila tidak terbaca, ditampilkan apa adanya.",
                 "The probe reads the Usage section on each account's Muse page. Honest results: unreadable is shown as-is."), 13));
         LinearLayout row = Ui.row(this);
         Button syncAll = Ui.button(this, t("Sinkronkan semua", "Sync all"), true);
+        Ui.setIconText(syncAll, Ui.I_SYNC, t("Sinkronkan semua", "Sync all"));
         syncAll.setOnClickListener(v -> startJob("usage", "", usedSlots()));
         row.addView(syncAll);
         Button diag = Ui.button(this, t("Diagnostik", "Diagnostics"), false);
         diag.setOnClickListener(v -> startActivity(new Intent(this, DiagnosticsActivity.class)));
         row.addView(diag);
-        Button log = Ui.button(this, t("Log Unduhan", "Download Log"), false);
+        Button log = Ui.button(this, t("Log unduhan", "Download Log"), false);
+        Ui.setIconText(log, Ui.I_DOWNLOAD, t("Log unduhan", "Download Log"));
         log.setOnClickListener(v -> startActivity(new Intent(this, DownloadLogActivity.class)));
         row.addView(log);
         card.addView(row);
         LinearLayout notifyRow = Ui.row(this);
-        TextView notifyLabel = Ui.text(this, t("Notifikasi pesan baru (slot hangat)", "New-message notifications (warm slots)"), 14, false);
+        TextView notifyLabel = Ui.text(this, t("Notifikasi pesan baru (tab hangat)", "New-message notifications (warm tabs)"), 14, false);
         notifyRow.addView(notifyLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Switch sw = new Switch(this);
         sw.setChecked("1".equals(Store.setting(this, "acc_notify", "0")));
@@ -301,6 +379,19 @@ public class MainActivity extends Activity {
         });
         notifyRow.addView(sw);
         card.addView(notifyRow);
+        LinearLayout autoRow = Ui.row(this);
+        TextView autoLabel = Ui.text(this, t("Sinkron pemakaian otomatis (tab hangat)", "Auto-sync usage (warm tabs)"), 14, false);
+        autoRow.addView(autoLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        Switch asw = new Switch(this);
+        asw.setChecked("1".equals(Store.setting(this, "usage_auto", "0")));
+        asw.setOnCheckedChangeListener((b, checked) -> {
+            Store.setSetting(this, "usage_auto", checked ? "1" : "0");
+            if (checked) maybeAutoSyncUsage();
+        });
+        autoRow.addView(asw);
+        card.addView(autoRow);
+        card.addView(choiceRow(t("Interval sinkron otomatis", "Auto-sync interval"), new String[][]{
+                {"15", "15 " + t("menit", "min")}, {"30", "30 " + t("menit", "min")}, {"60", "60 " + t("menit", "min")}}, "usage_auto_min"));
         content.addView(card);
 
         List<Integer> used = usedSlots();
@@ -318,13 +409,13 @@ public class MainActivity extends Activity {
             texts.addView(Ui.text(this, Store.slotName(this, slot), 16, true));
             texts.addView(Ui.muted(this, statusLine(slot), 13));
             r.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            Button sync = Ui.button(this, t("Baca usage", "Read usage"), false);
+            Button sync = Ui.button(this, t("Baca pemakaian", "Read usage"), false);
             sync.setOnClickListener(v -> startJob("usage", "", List.of(slot)));
             r.addView(sync);
             c.addView(r);
             JSONObject u = Store.usage(this, slot);
             if (u.length() == 0) {
-                c.addView(Ui.muted(this, t("Pemakaian belum terbaca. Ketuk Baca usage.", "Usage not read yet. Tap Read usage."), 13));
+                c.addView(Ui.muted(this, t("Pemakaian belum terbaca. Ketuk Baca pemakaian.", "Usage not read yet. Tap Read usage."), 13));
             } else if (!u.optBoolean("ok", false)) {
                 c.addView(Ui.muted(this, t("Pemakaian belum terbaca dari halaman akun", "Usage could not be read from the account page")
                         + " · " + stamp(u.optLong("at", 0)), 13));
@@ -336,6 +427,26 @@ public class MainActivity extends Activity {
                     c.addView(Ui.muted(this, t("Batas mingguan reset: ", "Weekly limit resets: ") + u.optString("weeklyReset"), 13));
                 if (!summary.isEmpty()) c.addView(Ui.muted(this, summary, 12));
                 c.addView(Ui.muted(this, t("Terakhir diperbarui: ", "Last updated: ") + stamp(u.optLong("at", 0)), 12));
+                String warn = usageWarning(u);
+                if (!warn.isEmpty()) {
+                    LinearLayout wr = Ui.row(this);
+                    wr.addView(Ui.icon(this, Ui.I_WARN, 14, 0xFFF59E0B));
+                    TextView wt = Ui.text(this, "  " + warn, 13, true);
+                    wt.setTextColor(0xFFF59E0B);
+                    wr.addView(wt);
+                    c.addView(wr);
+                }
+            }
+            JSONArray hist = Store.usageHistory(this, slot);
+            if (hist.length() > 1) {
+                c.addView(Ui.muted(this, t("Riwayat pemakaian", "Usage history"), 13));
+                for (int hi = hist.length() - 1; hi >= Math.max(0, hist.length() - 5); hi--) {
+                    JSONObject h = hist.optJSONObject(hi);
+                    if (h == null) continue;
+                    c.addView(Ui.muted(this, "• " + stamp(h.optLong("at", 0))
+                            + (h.optString("tokensLeft", "").isEmpty() ? ""
+                                : " · " + t("token tersisa ", "tokens left ") + h.optString("tokensLeft")), 12));
+                }
             }
             content.addView(c);
         }
@@ -350,7 +461,7 @@ public class MainActivity extends Activity {
         return out;
     }
     void startJob(String mode, String message, List<Integer> targets) {
-        if (targets.isEmpty()) { toast(t("Belum ada akun tertaut.", "No linked accounts yet.")); return; }
+        if (targets.isEmpty()) { toast(t("Belum ada akun tertaut", "No linked accounts yet")); return; }
         try {
             JSONObject job = new JSONObject();
             job.put("id", String.valueOf(System.currentTimeMillis()));
@@ -412,15 +523,17 @@ public class MainActivity extends Activity {
             content.addView(c);
         }
         LinearLayout cookieCard = Ui.cardView(this);
-        cookieCard.addView(Ui.text(this, t("Cookie Login Tersimpan", "Saved Login Cookies"), 16, true));
+        cookieCard.addView(Ui.text(this, t("Cookie login tersimpan", "Saved Login Cookies"), 16, true));
         for (int slot : usedSlots())
             cookieCard.addView(Ui.muted(this, "• " + Store.slotName(this, slot)
                     + (Store.isWarm(this, slot) ? " · " + t("hangat", "warm") : ""), 13));
         LinearLayout row = Ui.row(this);
-        Button exp = Ui.button(this, t("Export sesi", "Export sessions"), true);
+        Button exp = Ui.button(this, t("Ekspor sesi", "Export sessions"), true);
+        Ui.setIconText(exp, Ui.I_EXPORT, t("Ekspor sesi", "Export sessions"));
         exp.setOnClickListener(v -> startExport());
         row.addView(exp);
-        Button imp = Ui.button(this, t("Import sesi", "Import sessions"), false);
+        Button imp = Ui.button(this, t("Impor sesi", "Import sessions"), false);
+        Ui.setIconText(imp, Ui.I_IMPORT, t("Impor sesi", "Import sessions"));
         imp.setOnClickListener(v -> {
             pendingSaf = "import";
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -429,15 +542,25 @@ public class MainActivity extends Activity {
         });
         row.addView(imp);
         cookieCard.addView(row);
-        cookieCard.addView(Ui.muted(this, t("Export berisi cookie muse.ai per slot (tanpa password proxy). Jaga file-nya seperti kata sandi.",
-                "Export contains per-slot muse.ai cookies (no proxy passwords). Guard the file like a password."), 12));
+        cookieCard.addView(Ui.muted(this, t("Ekspor berisi cookie muse.ai per akun (tanpa password proxy) dan bisa dienkripsi kata sandi. Jaga file-nya seperti kata sandi.",
+                "Export contains per-account muse.ai cookies (no proxy passwords) and can be password-encrypted. Guard the file like a password."), 12));
         content.addView(cookieCard);
     }
 
     private void startExport() {
         List<Integer> used = usedSlots();
-        if (used.isEmpty()) { toast(t("Belum ada akun tertaut.", "No linked accounts yet.")); return; }
-        toast(t("Mengumpulkan cookie dari tiap slot…", "Collecting cookies from each slot…"));
+        if (used.isEmpty()) { toast(t("Belum ada akun tertaut", "No linked accounts yet")); return; }
+        EditText pw = new EditText(this);
+        pw.setHint(t("Kata sandi enkripsi (kosongkan bila tanpa enkripsi)", "Encryption password (leave empty for none)"));
+        pw.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        new AlertDialog.Builder(this).setTitle(t("Ekspor sesi", "Export sessions")).setView(pw)
+                .setPositiveButton(t("Lanjut", "Continue"), (d, w) -> {
+                    pendingExportPassword = pw.getText().toString();
+                    collectExport(used);
+                }).setNegativeButton(t("Batal", "Cancel"), null).show();
+    }
+    private void collectExport(List<Integer> used) {
+        toast(t("Mengumpulkan cookie dari tiap akun…", "Collecting cookies from each account…"));
         startJob("export", "", used);
         ui.postDelayed(new Runnable() {
             int ticks = 0;
@@ -453,7 +576,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 if (++ticks < 40) ui.postDelayed(this, 2000);
-                else toast(t("Export timeout, coba lagi.", "Export timed out, try again."));
+                else toast(t("Ekspor kehabisan waktu, coba lagi.", "Export timed out, try again."));
             }
         }, 2000);
     }
@@ -463,11 +586,11 @@ public class MainActivity extends Activity {
         LinearLayout appearance = Ui.cardView(this);
         appearance.addView(Ui.text(this, t("Tampilan, wallpaper, dan tema", "Appearance, wallpaper, and theme"), 17, true));
         appearance.addView(choiceRow(t("Tema", "Theme"), new String[][]{
-                {"system", t("Sistem", "System")}, {"light", t("Terang", "Light")}, {"dark", t("Gelap", "Dark")}}, "theme"));
+                {"dark", "Dark Liquid Glass"}, {"system", t("Sistem", "System")}, {"light", t("Terang", "Light")}}, "theme"));
         appearance.addView(choiceRow("Wallpaper", new String[][]{
                 {"none", t("Polos", "Plain")}, {"aurora", "Aurora"}, {"senja", t("Senja", "Dusk")},
                 {"hutan", t("Hutan", "Forest")}, {"laut", t("Laut", "Sea")}}, "wallpaper"));
-        Button customWp = Ui.button(this, t("Wallpaper custom dari galeri", "Custom wallpaper from gallery"), false);
+        Button customWp = Ui.button(this, t("Wallpaper khusus dari galeri", "Custom wallpaper from gallery"), false);
         customWp.setOnClickListener(v -> {
             Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
             pick.setType("image/*"); pick.addCategory(Intent.CATEGORY_OPENABLE);
@@ -480,10 +603,39 @@ public class MainActivity extends Activity {
                 {"id", "Bahasa Indonesia"}, {"en", "English"}}, "lang"));
         content.addView(appearance);
 
+        LinearLayout pinCard = Ui.cardView(this);
+        LinearLayout pinHead = Ui.row(this);
+        pinHead.addView(Ui.icon(this, Ui.I_LOCK, 16, Ui.ACCENT));
+        pinHead.addView(Ui.text(this, "  " + t("Kunci aplikasi PIN", "App PIN lock"), 17, true));
+        pinCard.addView(pinHead);
+        boolean pinSet = !Store.setting(this, "pin_hash", "").isEmpty();
+        pinCard.addView(Ui.muted(this, (pinSet
+                ? t("PIN aktif. Diminta setiap aplikasi dibuka dari awal. ", "PIN is on. Asked each time the app starts fresh. ")
+                : t("PIN belum dipasang. ", "No PIN set yet. "))
+                + t("Lupa PIN berarti reset data aplikasi (semua sesi login hilang).",
+                    "Forgetting the PIN means resetting app data (all login sessions are lost)."), 13));
+        LinearLayout pinRow = Ui.row(this);
+        Button setPin = Ui.button(this, pinSet ? t("Ganti PIN", "Change PIN") : t("Pasang PIN", "Set PIN"), true);
+        Ui.setIconText(setPin, Ui.I_KEY, pinSet ? t("Ganti PIN", "Change PIN") : t("Pasang PIN", "Set PIN"));
+        setPin.setOnClickListener(v -> pinSetupDialog());
+        pinRow.addView(setPin);
+        if (pinSet) {
+            Button clearPin = Ui.button(this, t("Hapus PIN", "Remove PIN"), false);
+            clearPin.setOnClickListener(v -> {
+                Store.setSetting(this, "pin_hash", "");
+                Store.setSetting(this, "pin_salt", "");
+                toast(t("PIN dihapus", "PIN removed"));
+                render();
+            });
+            pinRow.addView(clearPin);
+        }
+        pinCard.addView(pinRow);
+        content.addView(pinCard);
+
         LinearLayout keep = Ui.cardView(this);
-        keep.addView(Ui.text(this, t("Jaga slot tetap hidup", "Keep slots alive"), 17, true));
-        keep.addView(Ui.muted(this, t("Membantu Android tidak menutup slot hangat di latar belakang. Baterai lebih boros saat menyala.",
-                "Helps Android keep warm slots open in the background. Uses more battery while on."), 13));
+        keep.addView(Ui.text(this, t("Jaga akun tetap hidup", "Keep accounts alive"), 17, true));
+        keep.addView(Ui.muted(this, t("Membantu Android tidak menutup tab hangat di latar belakang. Baterai lebih boros saat menyala.",
+                "Helps Android keep warm tabs open in the background. Uses more battery while on."), 13));
         Switch ksw = new Switch(this);
         ksw.setChecked("1".equals(Store.setting(this, "keepalive", "0")));
         ksw.setOnCheckedChangeListener((b, checked) -> {
@@ -498,13 +650,14 @@ public class MainActivity extends Activity {
 
         LinearLayout proxy = Ui.cardView(this);
         proxy.addView(Ui.text(this, "Proxy", 17, true));
-        proxy.addView(Ui.muted(this, t("Proxy sendiri per akun (ketuk lama kartu akun), atau satu proxy untuk semua akun di sini. Berlaku saat slot dibuka ulang.",
-                "Your own proxy per account (long-press an account card), or one proxy for all accounts here. Applies when the slot is reopened."), 13));
+        proxy.addView(Ui.muted(this, t("Proxy sendiri per akun (ketuk lama kartu akun), atau satu proxy untuk semua akun di sini. Berlaku saat akun dibuka ulang.",
+                "Your own proxy per account (long-press an account card), or one proxy for all accounts here. Applies when the account is reopened."), 13));
         JSONObject g = Store.proxyRaw(this, "global");
-        proxy.addView(Ui.muted(this, t("Global: ", "Global: ") + (g.optBoolean("enabled", false)
+        proxy.addView(Ui.muted(this, t("Semua akun: ", "All accounts: ") + (g.optBoolean("enabled", false)
                 ? g.optString("type", "http") + "://" + g.optString("host") + ":" + g.optInt("port")
                 : t("mati", "off")), 13));
         Button gp = Ui.button(this, t("Proxy semua akun", "Proxy for all accounts"), false);
+        Ui.setIconText(gp, Ui.I_GLOBE, t("Proxy semua akun", "Proxy for all accounts"));
         gp.setOnClickListener(v -> proxyDialog("global", t("Semua akun", "All accounts")));
         proxy.addView(gp);
         content.addView(proxy);
@@ -515,6 +668,7 @@ public class MainActivity extends Activity {
         vpn.addView(vpnText);
         LinearLayout vrow = Ui.row(this);
         Button check = Ui.button(this, t("Cek sekarang", "Check now"), true);
+        Ui.setIconText(check, Ui.I_WIFI, t("Cek sekarang", "Check now"));
         check.setOnClickListener(v -> checkVpnIp());
         vrow.addView(check);
         Button checkAcc = Ui.button(this, t("IP per akun (proxy)", "Per-account IP (proxy)"), false);
@@ -524,18 +678,19 @@ public class MainActivity extends Activity {
         content.addView(vpn);
 
         LinearLayout update = Ui.cardView(this);
-        update.addView(Ui.text(this, t("Update aplikasi", "App update"), 17, true));
-        updateText = Ui.muted(this, t("Versi saat ini 1.0.0. Cek rilis terbaru di GitHub.",
-                "Current version 1.0.0. Check the latest GitHub release."), 14);
+        update.addView(Ui.text(this, t("Pembaruan aplikasi", "App updates"), 17, true));
+        updateText = Ui.muted(this, t("Versi saat ini ", "Current version ") + appVersion()
+                + t(". Cek rilis terbaru di GitHub.", ". Check the latest GitHub release."), 14);
         update.addView(updateText);
-        Button upd = Ui.button(this, t("Cek update", "Check for updates"), true);
+        Button upd = Ui.button(this, t("Cek pembaruan", "Check for updates"), true);
+        Ui.setIconText(upd, Ui.I_CLOUD_DOWN, t("Cek pembaruan", "Check for updates"));
         upd.setOnClickListener(v -> checkUpdate());
         update.addView(upd);
         content.addView(update);
 
         LinearLayout about = Ui.cardView(this);
         about.addView(Ui.text(this, t("Tentang MuseKu Pro", "About MuseKu Pro"), 17, true));
-        about.addView(Ui.muted(this, t("Wrapper multi-akun Muse: 20 slot terisolasi proses, Broadcast, Muse Talk, proxy per akun, monitor usage. Login langsung ke muse.ai; kredensial tidak disentuh aplikasi.",
+        about.addView(Ui.muted(this, t("Wrapper multi-akun Muse: 20 slot terisolasi proses, Broadcast, Muse Talk, proxy per akun, monitor pemakaian. Login langsung ke muse.ai; kredensial tidak disentuh aplikasi.",
                 "Multi-account Muse wrapper: 20 process-isolated slots, Broadcast, Muse Talk, per-account proxy, usage monitor. You sign in directly on muse.ai; the app never touches credentials."), 13));
         content.addView(about);
     }
@@ -580,6 +735,31 @@ public class MainActivity extends Activity {
         EditText user = field(form, "Username (opsional)", p.optString("user", ""));
         EditText pass = field(form, "Password (opsional)", p.optString("pass", ""));
         pass.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText quick = field(form, t("Impor cepat host:port:user:pass", "Quick import host:port:user:pass"), "");
+        Button fill = Ui.button(this, t("Isi dari teks", "Fill from text"), false);
+        Ui.setIconText(fill, Ui.I_IMPORT, t("Isi dari teks", "Fill from text"));
+        fill.setOnClickListener(v -> {
+            String[] parts = quick.getText().toString().trim().split(":", -1);
+            if (parts.length < 2) { toast(t("Format: host:port:user:pass", "Format: host:port:user:pass")); return; }
+            host.setText(parts[0].trim());
+            port.setText(parts[1].trim());
+            if (parts.length > 2) user.setText(parts[2].trim());
+            if (parts.length > 3) pass.setText(String.join(":", java.util.Arrays.copyOfRange(parts, 3, parts.length)));
+            enabled.setChecked(true);
+        });
+        form.addView(fill);
+        TextView testResult = Ui.muted(this, "", 13);
+        Button test = Ui.button(this, t("Tes proxy", "Test proxy"), false);
+        Ui.setIconText(test, Ui.I_BOLT, t("Tes proxy", "Test proxy"));
+        test.setOnClickListener(v -> {
+            String ty = type.getText().toString().trim().toLowerCase();
+            int prt = 0;
+            try { prt = Integer.parseInt(port.getText().toString().trim()); } catch (Exception ignored) {}
+            testProxy("socks5".equals(ty) ? "socks5" : "http", host.getText().toString().trim(), prt,
+                    user.getText().toString().trim(), pass.getText().toString(), testResult);
+        });
+        form.addView(test);
+        form.addView(testResult);
         new AlertDialog.Builder(this).setTitle("Proxy — " + title).setView(form)
                 .setPositiveButton(t("Simpan", "Save"), (d, w) -> {
                     try {
@@ -592,9 +772,9 @@ public class MainActivity extends Activity {
                         o.put("user", user.getText().toString().trim());
                         o.put("pass", pass.getText().toString());
                         Store.saveProxy(this, key, o);
-                        toast(t("Proxy tersimpan. Buka ulang slot agar berlaku.", "Proxy saved. Reopen the slot to apply."));
+                        toast(t("Proxy tersimpan. Buka ulang akun agar berlaku.", "Proxy saved. Reopen the account to apply."));
                         render();
-                    } catch (Exception e) { toast("Error: " + e.getMessage()); }
+                    } catch (Exception e) { toast("Gagal: " + e.getMessage()); }
                 }).setNegativeButton(t("Batal", "Cancel"), null).show();
     }
     private EditText field(LinearLayout form, String hint, String value) {
@@ -640,7 +820,7 @@ public class MainActivity extends Activity {
         try {
             HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
             conn.setConnectTimeout(10000); conn.setReadTimeout(10000);
-            conn.setRequestProperty("User-Agent", "MuseKuPro/1.0.0");
+            conn.setRequestProperty("User-Agent", "MuseKuPro/" + appVersion());
             try (InputStream in = conn.getInputStream()) {
                 return new String(in.readAllBytes(), StandardCharsets.UTF_8);
             }
@@ -653,7 +833,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             String body = fetchText("https://api.github.com/repos/qioceky/museku-pro/releases/latest");
             if (body == null) {
-                ui.post(() -> { if (updateText != null) updateText.setText(t("Gagal mengecek update.", "Update check failed.")); });
+                ui.post(() -> { if (updateText != null) updateText.setText(t("Gagal mengecek pembaruan.", "Update check failed.")); });
                 return;
             }
             try {
@@ -669,12 +849,12 @@ public class MainActivity extends Activity {
                 }
                 final String fLatest = latest, fUrl = apkUrl;
                 ui.post(() -> {
-                    if (compareVersion(latest, "1.0.0") <= 0) {
+                    if (compareVersion(latest, appVersion()) <= 0) {
                         if (updateText != null) updateText.setText(t("Sudah versi terbaru (", "Already up to date (") + latest + ").");
                     } else if (fUrl.isEmpty()) {
                         if (updateText != null) updateText.setText(t("Versi ", "Version ") + latest + t(" tersedia, tapi tanpa aset APK.", " available, but no APK asset."));
                     } else {
-                        new AlertDialog.Builder(this).setTitle(t("Update tersedia", "Update available"))
+                        new AlertDialog.Builder(this).setTitle(t("Pembaruan tersedia", "Update available"))
                                 .setMessage(t("Versi ", "Version ") + fLatest + t(" tersedia. Unduh dan pasang sekarang?",
                                         " is available. Download and install now?"))
                                 .setPositiveButton(t("Unduh", "Download"), (d, w) -> downloadUpdate(fUrl))
@@ -699,7 +879,7 @@ public class MainActivity extends Activity {
         try { return Integer.parseInt(s.replaceAll("[^0-9]", "")); } catch (Exception e) { return 0; }
     }
     private void downloadUpdate(String url) {
-        toast(t("Mengunduh update…", "Downloading update…"));
+        toast(t("Mengunduh pembaruan…", "Downloading update…"));
         new Thread(() -> {
             try {
                 HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
@@ -717,7 +897,7 @@ public class MainActivity extends Activity {
                     catch (Exception e) { toast(t("Gagal membuka installer: ", "Could not open installer: ") + e.getMessage()); }
                 });
             } catch (Exception e) {
-                ui.post(() -> toast(t("Unduhan update gagal: ", "Update download failed: ") + e.getMessage()));
+                ui.post(() -> toast(t("Unduhan pembaruan gagal: ", "Update download failed: ") + e.getMessage()));
             }
         }).start();
     }
@@ -735,7 +915,7 @@ public class MainActivity extends Activity {
                     try (FileOutputStream out = new FileOutputStream(Store.customAvatarFile(this, pendingAvatarSlot))) {
                         sq.compress(Bitmap.CompressFormat.PNG, 100, out);
                     }
-                    toast(t("Custom avatar dipasang", "Custom avatar set"));
+                    toast(t("Avatar khusus dipasang", "Custom avatar set"));
                 }
                 pendingAvatarSlot = -1;
                 render();
@@ -755,32 +935,40 @@ public class MainActivity extends Activity {
                 JSONArray slots = new JSONArray();
                 for (int slot : usedSlots()) slots.put(Store.json(this, "export_" + slot + ".json"));
                 root.put("slots", slots);
+                String payload = root.toString(2);
+                boolean encrypted = !pendingExportPassword.isEmpty();
+                if (encrypted) payload = SessionCrypto.encrypt(payload, pendingExportPassword.toCharArray()).toString(2);
+                pendingExportPassword = "";
                 try (OutputStream out = getContentResolver().openOutputStream(uri)) {
-                    if (out != null) out.write(root.toString(2).getBytes(StandardCharsets.UTF_8));
+                    if (out != null) out.write(payload.getBytes(StandardCharsets.UTF_8));
                 }
-                toast(t("Sesi diexport.", "Sessions exported."));
+                toast(encrypted ? t("Sesi diekspor terenkripsi.", "Sessions exported encrypted.")
+                        : t("Sesi diekspor.", "Sessions exported."));
             } else if (code == 71) { // import SAF
                 String text;
                 try (InputStream in = getContentResolver().openInputStream(uri)) {
                     text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                 }
                 JSONObject root = new JSONObject(text);
-                JSONArray slots = root.optJSONArray("slots");
-                List<Integer> targets = new ArrayList<>();
-                if (slots != null) for (int i = 0; i < slots.length(); i++) {
-                    JSONObject s = slots.optJSONObject(i);
-                    if (s == null) continue;
-                    int slot = s.optInt("slot", -1);
-                    if (slot < 1 || slot > Store.SLOT_TOTAL) continue;
-                    Store.putJson(this, "import_" + slot + ".json", s);
-                    if (!s.optString("name", "").isEmpty()) Store.setSlotName(this, slot, s.optString("name"));
-                    targets.add(slot);
+                if (root.optBoolean("encrypted", false)) {
+                    EditText pw = new EditText(this);
+                    pw.setHint(t("Kata sandi berkas ekspor", "Export file password"));
+                    pw.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                    new AlertDialog.Builder(this).setTitle(t("Berkas terenkripsi", "Encrypted file")).setView(pw)
+                            .setPositiveButton(t("Buka", "Unlock"), (d, w) -> {
+                                try {
+                                    String plain = SessionCrypto.decrypt(root, pw.getText().toString().toCharArray());
+                                    importSessions(new JSONObject(plain));
+                                } catch (Exception e) {
+                                    toast(t("Kata sandi salah atau berkas rusak.", "Wrong password or corrupted file."));
+                                }
+                            }).setNegativeButton(t("Batal", "Cancel"), null).show();
+                } else {
+                    importSessions(root);
                 }
-                if (targets.isEmpty()) toast(t("File tidak berisi sesi valid.", "File contains no valid sessions."));
-                else startJob("import", "", targets);
             }
         } catch (Exception e) {
-            toast("Error: " + e.getMessage());
+            toast("Gagal: " + e.getMessage());
         }
     }
     private Bitmap decodeUri(Uri uri) throws Exception {
@@ -793,5 +981,211 @@ public class MainActivity extends Activity {
         Bitmap cropped = Bitmap.createBitmap(bmp, (bmp.getWidth() - side) / 2, (bmp.getHeight() - side) / 2, side, side);
         return Bitmap.createScaledBitmap(cropped, size, size, true);
     }
+    private void importSessions(JSONObject root) {
+        JSONArray slots = root.optJSONArray("slots");
+        List<JSONObject> sessions = new ArrayList<>();
+        if (slots != null) for (int i = 0; i < slots.length(); i++) {
+            JSONObject s = slots.optJSONObject(i);
+            if (s != null && (!s.optString("cookie", "").isEmpty() || !s.optString("cookie_www", "").isEmpty()))
+                sessions.add(s);
+        }
+        if (sessions.isEmpty()) { toast(t("File tidak berisi sesi valid.", "File contains no valid sessions.")); return; }
+        // pilih akun tujuan per sesi (ketuk nomor untuk mengganti)
+        int[] dest = new int[sessions.size()];
+        LinearLayout form = Ui.col(this);
+        form.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        form.addView(Ui.muted(this, t("Ketuk nomor untuk memilih akun tujuan tiap sesi. Sesi tujuan akan ditimpa.",
+                "Tap the number to choose each session's destination account. The destination session is overwritten."), 13));
+        for (int i = 0; i < sessions.size(); i++) {
+            JSONObject s = sessions.get(i);
+            int origin = s.optInt("slot", i + 1);
+            dest[i] = Math.max(1, Math.min(Store.SLOT_TOTAL, origin));
+            LinearLayout r = Ui.row(this);
+            String label = s.optString("name", t("Akun ", "Account ") + origin);
+            r.addView(Ui.text(this, label, 14, false),
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            Button pick = Ui.button(this, String.valueOf(dest[i]), false);
+            final int idx = i;
+            pick.setOnClickListener(v -> {
+                dest[idx] = dest[idx] % Store.SLOT_TOTAL + 1;
+                pick.setText(String.valueOf(dest[idx]));
+            });
+            r.addView(pick);
+            form.addView(r);
+        }
+        new AlertDialog.Builder(this).setTitle(t("Impor sesi", "Import sessions")).setView(form)
+                .setPositiveButton(t("Impor", "Import"), (d, w) -> {
+                    List<Integer> targets = new ArrayList<>();
+                    for (int i = 0; i < sessions.size(); i++) {
+                        JSONObject s = sessions.get(i);
+                        int slot = dest[i];
+                        try { s.put("slot", slot); } catch (Exception ignored) {}
+                        Store.putJson(this, "import_" + slot + ".json", s);
+                        if (!s.optString("name", "").isEmpty()) Store.setSlotName(this, slot, s.optString("name"));
+                        if (!targets.contains(slot)) targets.add(slot);
+                    }
+                    startJob("import", "", targets);
+                }).setNegativeButton(t("Batal", "Cancel"), null).show();
+    }
+
+    private void testProxy(String type, String host, int port, String user, String pass, TextView out) {
+        if (host.isEmpty() || port <= 0) { out.setText(t("Isi host dan port dulu.", "Fill host and port first.")); return; }
+        out.setText(t("Menguji…", "Testing…"));
+        new Thread(() -> {
+            long start = System.currentTimeMillis();
+            String result;
+            java.net.Authenticator prev = null;
+            try {
+                if (!user.isEmpty()) {
+                    prev = java.net.Authenticator.getDefault();
+                    java.net.Authenticator.setDefault(new java.net.Authenticator() {
+                        @Override protected java.net.PasswordAuthentication getPasswordAuthentication() {
+                            return new java.net.PasswordAuthentication(user, pass.toCharArray());
+                        }
+                    });
+                }
+                java.net.Proxy proxy = new java.net.Proxy(
+                        "socks5".equals(type) ? java.net.Proxy.Type.SOCKS : java.net.Proxy.Type.HTTP,
+                        new java.net.InetSocketAddress(host, port));
+                HttpURLConnection conn = (HttpURLConnection) new URL("https://api.ipify.org").openConnection(proxy);
+                conn.setConnectTimeout(12000); conn.setReadTimeout(12000);
+                conn.setRequestProperty("User-Agent", "MuseKuPro/" + appVersion());
+                String ip;
+                try (InputStream in = conn.getInputStream()) {
+                    ip = new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
+                }
+                long ms = System.currentTimeMillis() - start;
+                result = t("Berhasil · IP keluar ", "OK · outgoing IP ") + ip + " · " + ms + " ms";
+            } catch (Exception e) {
+                result = t("Gagal: ", "Failed: ") + e.getMessage();
+            } finally {
+                try { java.net.Authenticator.setDefault(prev); } catch (Exception ignored) {}
+            }
+            final String fResult = result;
+            ui.post(() -> out.setText(fResult));
+        }).start();
+    }
+
+    private String usageWarning(JSONObject u) {
+        String tokens = u.optString("tokensLeft", "").replaceAll("[^0-9]", "");
+        if (!tokens.isEmpty()) {
+            try {
+                long left = Long.parseLong(tokens);
+                if (left < 50_000) return t("Token ekstra menipis (", "Extra tokens running low (") + u.optString("tokensLeft") + ")";
+            } catch (Exception ignored) {}
+        }
+        String summary = u.optString("summary", "");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,3})\\s*%").matcher(summary);
+        while (m.find()) {
+            try {
+                if (Integer.parseInt(m.group(1)) >= 90)
+                    return t("Pemakaian sudah ", "Usage already at ") + m.group(1) + "%";
+            } catch (Exception ignored) {}
+        }
+        String reset = u.optString("weeklyReset", "").toLowerCase();
+        if (reset.contains("today") || reset.contains("hari ini") || reset.contains("tomorrow") || reset.contains("besok"))
+            return t("Batas mingguan reset sebentar lagi: ", "Weekly limit resets soon: ") + u.optString("weeklyReset");
+        return "";
+    }
+
+    private void maybeAutoSyncUsage() {
+        if (!"1".equals(Store.setting(this, "usage_auto", "0"))) return;
+        long intervalMin = 30;
+        try { intervalMin = Long.parseLong(Store.setting(this, "usage_auto_min", "30")); } catch (Exception ignored) {}
+        long last = 0;
+        try { last = Long.parseLong(Store.setting(this, "usage_auto_last", "0")); } catch (Exception ignored) {}
+        if (System.currentTimeMillis() - last < intervalMin * 60_000) return;
+        List<Integer> warm = new ArrayList<>();
+        for (int slot : Store.warmSlots(this)) if (Store.slotUsed(this, slot)) warm.add(slot);
+        if (warm.isEmpty()) return;
+        Store.setSetting(this, "usage_auto_last", String.valueOf(System.currentTimeMillis()));
+        startJob("usage", "", warm);
+    }
+
+    private void pinShortcut(int slot) {
+        try {
+            ShortcutManager sm = getSystemService(ShortcutManager.class);
+            if (sm == null || !sm.isRequestPinShortcutSupported()) {
+                toast(t("Launcher tidak mendukung pintasan.", "Launcher does not support shortcuts."));
+                return;
+            }
+            Intent open = new Intent(this, Store.accClass(slot));
+            open.setAction(Intent.ACTION_VIEW);
+            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            Icon icon;
+            File avatar = Store.displayAvatar(this, slot);
+            Bitmap bmp = avatar != null ? BitmapFactory.decodeFile(avatar.getAbsolutePath()) : null;
+            icon = bmp != null ? Icon.createWithBitmap(bmp)
+                    : Icon.createWithResource(this, R.mipmap.ic_launcher);
+            ShortcutInfo info = new ShortcutInfo.Builder(this, "acc" + slot)
+                    .setShortLabel(Store.slotName(this, slot))
+                    .setLongLabel(Store.slotName(this, slot) + " — MuseKu Pro")
+                    .setIcon(icon).setIntent(open).build();
+            sm.requestPinShortcut(info, null);
+            toast(t("Pintasan diminta ke launcher.", "Shortcut requested from launcher."));
+        } catch (Exception e) {
+            toast(t("Gagal membuat pintasan: ", "Could not create shortcut: ") + e.getMessage());
+        }
+    }
+
+    // ---------- kunci PIN ----------
+    private String pinHash(String pin, String salt) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest((salt + ":" + pin).getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : digest) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) { return ""; }
+    }
+    private void maybePinGate() {
+        String hash = Store.setting(this, "pin_hash", "");
+        if (hash.isEmpty() || pinUnlocked) return;
+        EditText input = new EditText(this);
+        input.setHint("PIN");
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(t("Masukkan PIN", "Enter PIN"))
+                .setMessage(t("Lupa PIN berarti reset data aplikasi (semua sesi login hilang).",
+                        "Forgetting the PIN means resetting app data (all login sessions are lost)."))
+                .setView(input).setCancelable(false)
+                .setPositiveButton(t("Buka", "Unlock"), null)
+                .setNegativeButton(t("Keluar", "Exit"), (d, w) -> finish())
+                .create();
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String pin = input.getText().toString();
+            if (pinHash(pin, Store.setting(this, "pin_salt", "")).equals(hash)) {
+                pinUnlocked = true;
+                dialog.dismiss();
+            } else {
+                input.setText("");
+                toast(t("PIN salah.", "Wrong PIN."));
+            }
+        }));
+        dialog.show();
+    }
+    private void pinSetupDialog() {
+        LinearLayout form = Ui.col(this);
+        form.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
+        EditText pin1 = field(form, t("PIN baru (min. 4 angka)", "New PIN (min. 4 digits)"), "");
+        pin1.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        EditText pin2 = field(form, t("Ulangi PIN", "Repeat PIN"), "");
+        pin2.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        form.addView(Ui.muted(this, t("Lupa PIN berarti reset data aplikasi (semua sesi login hilang).",
+                "Forgetting the PIN means resetting app data (all login sessions are lost)."), 13));
+        new AlertDialog.Builder(this).setTitle(t("Kunci aplikasi PIN", "App PIN lock")).setView(form)
+                .setPositiveButton(t("Simpan", "Save"), (d, w) -> {
+                    String a = pin1.getText().toString(), b = pin2.getText().toString();
+                    if (a.length() < 4) { toast(t("PIN minimal 4 angka.", "PIN must be at least 4 digits.")); return; }
+                    if (!a.equals(b)) { toast(t("PIN tidak sama.", "PINs do not match.")); return; }
+                    String salt = String.valueOf(System.nanoTime());
+                    Store.setSetting(this, "pin_salt", salt);
+                    Store.setSetting(this, "pin_hash", pinHash(a, salt));
+                    pinUnlocked = true;
+                    toast(t("PIN dipasang", "PIN set"));
+                    render();
+                }).setNegativeButton(t("Batal", "Cancel"), null).show();
+    }
+
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 }

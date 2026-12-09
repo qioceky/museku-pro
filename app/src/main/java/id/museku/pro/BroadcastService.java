@@ -73,13 +73,28 @@ public class BroadcastService extends Service {
                         msg.put("from", Store.slotName(this, slot));
                         msg.put("slot", slot);
                         msg.put("text", r.optBoolean("ok", false) && !r.optString("reply", "").isEmpty()
-                                ? r.optString("reply") : "⚠ " + r.optString("detail", "gagal"));
+                                ? r.optString("reply") : r.optString("detail", Store.t(this, "gagal", "failed")));
+                        msg.put("ok", r.optBoolean("ok", false));
+                        msg.put("prompt", message);
                         msg.put("at", System.currentTimeMillis());
                         Store.talkAppend(this, msg);
                     } catch (Exception ignored) {}
                 }
                 writeStatus(jobId, mode, "running", i + 1, targets.length(), results, "");
             }
+        }
+        if ("broadcast".equals(mode)) {
+            try {
+                int okCount = 0;
+                for (int i = 0; i < results.length(); i++)
+                    if (results.optJSONObject(i) != null && results.optJSONObject(i).optBoolean("ok", false)) okCount++;
+                JSONObject entry = new JSONObject();
+                entry.put("at", System.currentTimeMillis());
+                entry.put("message", message);
+                entry.put("ok", okCount);
+                entry.put("total", results.length());
+                Store.bcHistoryAdd(this, entry);
+            } catch (Exception ignored) {}
         }
         writeStatus(jobId, mode, "done", targets == null ? 0 : targets.length(),
                 targets == null ? 0 : targets.length(), results, "");
@@ -96,7 +111,7 @@ public class BroadcastService extends Service {
         intent.putExtra("job_message", message);
         intent.putExtra("job_id", jobId);
         try { startActivity(intent); } catch (Exception e) {
-            return result(slot, false, "gagal membuka slot: " + e.getMessage(), "");
+            return result(slot, false, "gagal membuka akun: " + e.getMessage(), "");
         }
         long budget = "talk".equals(mode) ? 260_000 : "usage".equals(mode) ? 90_000
                 : ("export".equals(mode) || "import".equals(mode)) ? 30_000 : 140_000;
@@ -112,7 +127,7 @@ public class BroadcastService extends Service {
         boolean clicked = jobId.equals(stage.optString("job", "")) && stage.optBoolean("clicked", false);
         return result(slot, false, clicked
                 ? Store.t(this, "timeout sesudah kirim, tidak diulang agar tidak dobel", "timed out after sending, not retried to avoid duplicates")
-                : Store.t(this, "slot tidak merespons", "slot did not respond"), "");
+                : Store.t(this, "akun tidak merespons", "account did not respond"), "");
     }
 
     private JSONObject result(int slot, boolean ok, String detail, String reply) {

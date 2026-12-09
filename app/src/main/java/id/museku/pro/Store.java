@@ -91,7 +91,27 @@ public final class Store {
 
     // --- usage / status kerja ---
     public static JSONObject usage(Context c, int slot) { return json(c, "usage_" + slot + ".json"); }
-    public static void saveUsage(Context c, int slot, JSONObject o) { putJson(c, "usage_" + slot + ".json", o); }
+    public static void saveUsage(Context c, int slot, JSONObject o) {
+        putJson(c, "usage_" + slot + ".json", o);
+        if (o.optBoolean("ok", false)) { // snapshot riwayat pemakaian (maks 50)
+            try {
+                JSONArray h = usageHistory(c, slot);
+                JSONObject snap = new JSONObject();
+                snap.put("at", o.optLong("at", System.currentTimeMillis()));
+                snap.put("tokensLeft", o.optString("tokensLeft", ""));
+                snap.put("weeklyReset", o.optString("weeklyReset", ""));
+                snap.put("summary", o.optString("summary", ""));
+                if (h.length() == 0 || h.optJSONObject(h.length() - 1) == null
+                        || h.optJSONObject(h.length() - 1).optLong("at", 0) != snap.optLong("at", 0)) h.put(snap);
+                while (h.length() > 50) h.remove(0);
+                write(c, "usage_hist_" + slot + ".json", h.toString());
+            } catch (Exception ignored) {}
+        }
+    }
+    public static JSONArray usageHistory(Context c, int slot) {
+        try { return new JSONArray(read(c, "usage_hist_" + slot + ".json", "[]")); }
+        catch (Exception e) { return new JSONArray(); }
+    }
     public static JSONObject work(Context c, int slot) { return json(c, "work_" + slot + ".json"); }
 
     // --- proxy: per slot + global. Password hanya di file internal aplikasi. ---
@@ -127,5 +147,40 @@ public final class Store {
         JSONArray a = talkHistory(c); a.put(msg);
         while (a.length() > 300) a.remove(0);
         write(c, "talk.json", a.toString());
+    }
+
+    // --- favorit & mode desktop per akun ---
+    public static boolean slotFav(Context c, int slot) { return json(c, "slots.json").optBoolean("fav" + slot, false); }
+    public static void setSlotFav(Context c, int slot, boolean fav) {
+        JSONObject o = json(c, "slots.json"); try { o.put("fav" + slot, fav); } catch (Exception ignored) {} putJson(c, "slots.json", o);
+    }
+    public static boolean slotDesktop(Context c, int slot) { return json(c, "slots.json").optBoolean("desk" + slot, false); }
+    public static void setSlotDesktop(Context c, int slot, boolean desk) {
+        JSONObject o = json(c, "slots.json"); try { o.put("desk" + slot, desk); } catch (Exception ignored) {} putJson(c, "slots.json", o);
+    }
+
+    // --- template & riwayat broadcast ---
+    public static JSONArray bcTemplates(Context c) {
+        try { return new JSONArray(read(c, "bc_templates.json", "[]")); } catch (Exception e) { return new JSONArray(); }
+    }
+    public static synchronized void bcTemplateAdd(Context c, String text) {
+        JSONArray a = bcTemplates(c);
+        for (int i = 0; i < a.length(); i++) if (text.equals(a.optString(i))) return;
+        a.put(text);
+        while (a.length() > 20) a.remove(0);
+        write(c, "bc_templates.json", a.toString());
+    }
+    public static synchronized void bcTemplateRemove(Context c, int idx) {
+        JSONArray a = bcTemplates(c);
+        if (idx >= 0 && idx < a.length()) a.remove(idx);
+        write(c, "bc_templates.json", a.toString());
+    }
+    public static JSONArray bcHistory(Context c) {
+        try { return new JSONArray(read(c, "bc_history.json", "[]")); } catch (Exception e) { return new JSONArray(); }
+    }
+    public static synchronized void bcHistoryAdd(Context c, JSONObject entry) {
+        JSONArray a = bcHistory(c); a.put(entry);
+        while (a.length() > 20) a.remove(0);
+        write(c, "bc_history.json", a.toString());
     }
 }

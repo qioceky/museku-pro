@@ -21,14 +21,14 @@ public class KeepAliveService extends Service {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm != null && Build.VERSION.SDK_INT >= 26)
             nm.createNotificationChannel(new NotificationChannel("keepalive",
-                    Store.t(this, "Slot tetap hidup", "Keep slots alive"), NotificationManager.IMPORTANCE_LOW));
+                    Store.t(this, "Akun tetap hidup", "Keep accounts alive"), NotificationManager.IMPORTANCE_LOW));
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(this, 7, open,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification n = new Notification.Builder(this, "keepalive")
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setContentTitle("MuseKu Pro")
-                .setContentText(Store.t(this, "Menjaga slot hangat tetap hidup", "Keeping warm slots alive"))
+                .setContentText(Store.t(this, "Menjaga tab hangat tetap hidup", "Keeping warm tabs alive"))
                 .setContentIntent(pi).setOngoing(true).build();
         try {
             if (Build.VERSION.SDK_INT >= 34) startForeground(7001, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);

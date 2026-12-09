@@ -1,8 +1,9 @@
 # MuseKu Pro
 
 Wrapper multi-akun Muse (https://muse.ai) untuk Android: 20 slot akun
-terisolasi proses, Broadcast, Muse Talk, proxy per akun, monitor usage,
-notifikasi pesan baru, export/import sesi, dan update in-app.
+terisolasi proses, Broadcast, Muse Talk, proxy per akun, monitor pemakaian,
+notifikasi pesan baru, ekspor/impor sesi (bisa terenkripsi kata sandi), dan pembaruan in-app.
+Tema Dark Liquid Glass + ikon Font Awesome Free Solid (subset).
 
 - Package: `id.museku.pro` · minSdk 28 · targetSdk 35
 - Java murni, UI programatik, satu dependensi: AndroidX WebKit (ProxyController).

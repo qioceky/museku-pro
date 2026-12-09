@@ -58,6 +58,8 @@ public abstract class BaseAccountActivity extends Activity {
     public static final String ACTION_CLOSE = "id.museku.pro.CLOSE_SLOT";
     public static final String ACTION_RESET = "id.museku.pro.RESET_SLOT";
     private static final String UA = "Mozilla/5.0 (Linux; Android 15; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.6834.83 Mobile Safari/537.36";
+    private static final String UA_DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36";
+    private String ua() { return Store.slotDesktop(this, slot()) ? UA_DESKTOP : UA; }
     private static final long BLOB_MAX = 500L * 1024 * 1024;
 
     protected abstract int slot();
@@ -173,7 +175,9 @@ public abstract class BaseAccountActivity extends Activity {
         s.setAllowContentAccess(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setSafeBrowsingEnabled(true);
-        s.setUserAgentString(UA);
+        s.setUserAgentString(ua());
+        s.setUseWideViewPort(Store.slotDesktop(this, slot()));
+        s.setLoadWithOverviewMode(Store.slotDesktop(this, slot()));
         s.setSupportMultipleWindows(true);
         s.setJavaScriptCanOpenWindowsAutomatically(true);
         s.setMediaPlaybackRequiresUserGesture(false);
@@ -308,7 +312,7 @@ public abstract class BaseAccountActivity extends Activity {
         Store.file(this, "work_" + slot() + ".json").delete();
         Store.setSlotUsed(this, slot(), false);
         web.loadUrl(Store.HOME_URL);
-        toast(Store.t(this, "Slot direset", "Slot reset"));
+        toast(Store.t(this, "Akun direset", "Account reset"));
     }
 
     // ---------- probe berkala: notifikasi + status kerja ----------
@@ -332,7 +336,7 @@ public abstract class BaseAccountActivity extends Activity {
                 new Thread(() -> {
                     try {
                         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
-                        conn.setRequestProperty("User-Agent", UA);
+                        conn.setRequestProperty("User-Agent", ua());
                         String cookie = CookieManager.getInstance().getCookie(url);
                         if (cookie != null) conn.setRequestProperty("Cookie", cookie);
                         try (InputStream in = conn.getInputStream()) {
@@ -432,7 +436,7 @@ public abstract class BaseAccountActivity extends Activity {
             try {
                 HttpURLConnection conn = (HttpURLConnection) new URL(current).openConnection();
                 conn.setInstanceFollowRedirects(false);
-                conn.setRequestProperty("User-Agent", UA);
+                conn.setRequestProperty("User-Agent", ua());
                 String cookie = CookieManager.getInstance().getCookie(current);
                 if (cookie != null) conn.setRequestProperty("Cookie", cookie);
                 int code = conn.getResponseCode();
@@ -649,7 +653,7 @@ public abstract class BaseAccountActivity extends Activity {
                     } else if (usageTick >= 12) {
                         JSONObject fail = new JSONObject();
                         fail.put("ok", false); fail.put("at", System.currentTimeMillis());
-                        fail.put("detail", Store.t(this, "seksi Usage tidak ditemukan", "Usage section not found"));
+                        fail.put("detail", Store.t(this, "seksi pemakaian tidak ditemukan", "Usage section not found"));
                         Store.saveUsage(this, slot(), fail);
                         finishJob(false, "usage-tidak-terbaca", "");
                     }

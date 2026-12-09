@@ -15,6 +15,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.text.SimpleDateFormat;
@@ -40,8 +42,8 @@ public class TalkActivity extends Activity {
         TextView title = Ui.text(this, "Muse Talk", 22, true);
         title.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
         root.addView(title);
-        TextView sub = Ui.muted(this, t("Chat dengan semua Muse kamu dalam satu ruangan. Sebut @NamaSlot untuk akun tertentu; tanpa sebutan, semua akun tertaut menjawab. Balasan dibaca dengan polling halaman, jadi tidak real-time.",
-                "Chat with all your Muses in one room. Mention @SlotName for a specific account; without a mention, all linked accounts reply. Replies are read by page polling, so not real-time."), 13);
+        TextView sub = Ui.muted(this, t("Chat dengan semua Muse kamu dalam satu ruangan. Sebut @NamaAkun untuk akun tertentu; tanpa sebutan, semua akun tertaut menjawab. Balasan dibaca dengan polling halaman, jadi tidak real-time.",
+                "Chat with all your Muses in one room. Mention @AccountName for a specific account; without a mention, all linked accounts reply. Replies are read by page polling, so not real-time."), 13);
         sub.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), Ui.dp(this, 8));
         root.addView(sub);
 
@@ -54,16 +56,17 @@ public class TalkActivity extends Activity {
         LinearLayout compose = Ui.row(this);
         compose.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 24));
         EditText input = new EditText(this);
-        input.setHint(t("Tulis pesan ke ruangan… (@NamaSlot untuk target)", "Message the room… (@SlotName to target)"));
+        input.setHint(t("Tulis pesan ke ruangan… (@NamaAkun untuk target)", "Message the room… (@AccountName to target)"));
         input.setTextColor(Ui.text(this));
         compose.addView(input, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Button send = Ui.button(this, t("Kirim", "Send"), true);
+        Ui.setIconText(send, Ui.I_SEND, t("Kirim", "Send"));
         send.setOnClickListener(v -> {
             String text = input.getText().toString().trim();
             if (text.isEmpty()) return;
             List<Integer> targets = parseMentions(text);
             if (targets.isEmpty()) {
-                toast(t("Belum ada akun tertaut.", "No linked accounts yet."));
+                toast(t("Belum ada akun tertaut", "No linked accounts yet"));
                 return;
             }
             try {
@@ -120,19 +123,68 @@ public class TalkActivity extends Activity {
             head.addView(Ui.muted(this, "  " + new SimpleDateFormat("HH:mm", Locale.US)
                     .format(new Date(m.optLong("at", 0))), 11));
             c.addView(head);
-            TextView body = Ui.text(this, m.optString("text", ""), 15, false);
+            boolean failed = slot > 0 && m.has("ok") && !m.optBoolean("ok", true);
+            TextView body = Ui.text(this, (failed ? t("Gagal: ", "Failed: ") : "") + m.optString("text", ""), 15, false);
             body.setTextIsSelectable(true);
             c.addView(body);
+            LinearLayout actions = Ui.row(this);
+            Button copy = Ui.button(this, t("Salin", "Copy"), false);
+            Ui.setIconText(copy, Ui.I_COPY, t("Salin", "Copy"));
+            final String copyText = m.optString("text", "");
+            copy.setOnClickListener(v -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Muse Talk", copyText));
+                toast(t("Balasan disalin", "Reply copied"));
+            });
+            actions.addView(copy);
+            if (failed && !m.optString("prompt", "").isEmpty()) {
+                Button retry = Ui.button(this, t("Kirim ulang", "Retry"), true);
+                Ui.setIconText(retry, Ui.I_RETRY, t("Kirim ulang", "Retry"));
+                final int fSlot = slot;
+                final String prompt = m.optString("prompt", "");
+                retry.setOnClickListener(v -> {
+                    Jobs.start(this, "talk", prompt, List.of(fSlot));
+                    toast(t("Mengirim ulang ke ", "Retrying to ") + Store.slotName(this, fSlot) + "…");
+                    pollReplies();
+                });
+                actions.addView(retry);
+            }
+            c.addView(actions);
             messages.addView(c);
+        }
+        // indikator "sedang menjawab" per akun selama job talk berjalan
+        JSONObject st = Store.json(this, "job_status.json");
+        if ("talk".equals(st.optString("mode", "")) && "running".equals(st.optString("state", ""))) {
+            JSONObject job = Store.json(this, "job.json");
+            JSONArray targets = job.optJSONArray("targets");
+            JSONArray done = st.optJSONArray("results");
+            java.util.Set<Integer> doneSlots = new java.util.HashSet<>();
+            if (done != null) for (int i = 0; i < done.length(); i++) {
+                JSONObject r = done.optJSONObject(i);
+                if (r != null) doneSlots.add(r.optInt("slot", -1));
+            }
+            if (targets != null) for (int i = 0; i < targets.length(); i++) {
+                int tSlot = targets.optInt(i, -1);
+                if (tSlot < 1 || doneSlots.contains(tSlot)) continue;
+                LinearLayout c = Ui.cardView(this);
+                LinearLayout r = Ui.row(this);
+                r.addView(Ui.avatar(this, tSlot, 32));
+                r.addView(Ui.muted(this, "  " + Store.slotName(this, tSlot)
+                        + t(" sedang menjawab…", " is replying…"), 14));
+                c.addView(r);
+                messages.addView(c);
+            }
         }
         scroll.post(() -> scroll.fullScroll(ScrollView.FOCUS_DOWN));
     }
     private void pollReplies() {
         ui.postDelayed(new Runnable() {
-            int ticks = 0; int lastCount = Store.talkHistory(TalkActivity.this).length();
+            int ticks = 0; int lastCount = -1;
             @Override public void run() {
                 int count = Store.talkHistory(TalkActivity.this).length();
-                if (count != lastCount) { lastCount = count; renderMessages(); }
+                JSONObject stNow = Store.json(TalkActivity.this, "job_status.json");
+                int doneNow = stNow.optInt("done", 0) * 1000 + count;
+                if (doneNow != lastCount) { lastCount = doneNow; renderMessages(); }
                 JSONObject st = Store.json(TalkActivity.this, "job_status.json");
                 if ("done".equals(st.optString("state", "")) && "talk".equals(st.optString("mode", ""))) {
                     renderMessages();
