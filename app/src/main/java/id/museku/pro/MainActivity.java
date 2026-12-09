@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
 
     String appVersion() {
         try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
-        catch (Exception e) { return "1.1.1"; }
+        catch (Exception e) { return "1.1.2"; }
     }
 
     private String t(String id, String en) { return Store.t(this, id, en); }
@@ -84,6 +84,8 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         Ui.applyWallpaper(this, root);
         Ui.applyInsets(root);
+        LinearLayout inner = Ui.centeredColumn(this);
+        root.addView(inner);
 
         // Header gaya Musenatix: logo + nama/subjudul satu baris, aksi = tombol ikon lingkaran.
         LinearLayout header = Ui.row(this);
@@ -112,13 +114,14 @@ public class MainActivity extends Activity {
         Button bc = Ui.iconButton(this, Ui.I_BULLHORN, "Broadcast", false);
         bc.setOnClickListener(v -> startActivity(new Intent(this, BroadcastActivity.class)));
         header.addView(bc);
-        root.addView(header);
+        inner.addView(header);
 
         ScrollView scroll = new ScrollView(this);
         content = Ui.col(this);
-        content.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 16));
+        content.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 24));
+        scroll.setFillViewport(true);
         scroll.addView(content);
-        root.addView(scroll, new LinearLayout.LayoutParams(
+        inner.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         navBar = Ui.row(this);
@@ -135,6 +138,10 @@ public class MainActivity extends Activity {
             LinearLayout cell = Ui.col(this);
             cell.setGravity(Gravity.CENTER);
             cell.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+            cell.setMinimumHeight(Ui.dp(this, 48));
+            cell.setClickable(true);
+            cell.setFocusable(true);
+            cell.setContentDescription(labels[i]);
             cell.addView(Ui.icon(this, icons[i], 18, Ui.muted(this)));
             TextView lab = Ui.muted(this, labels[i], 12);
             lab.setGravity(Gravity.CENTER);
@@ -142,7 +149,7 @@ public class MainActivity extends Activity {
             cell.setOnClickListener(v -> { tab = idx; render(); });
             navBar.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
-        root.addView(navBar);
+        inner.addView(navBar);
         setContentView(root);
     }
 
@@ -204,11 +211,11 @@ public class MainActivity extends Activity {
         content.addView(searchCard);
         TextView head = Ui.muted(this, t("AKUN TERTAUT DI PERANGKAT INI", "ACCOUNTS LINKED ON THIS DEVICE")
                 + " · " + used.size() + "/" + Store.SLOT_TOTAL, 12);
-        head.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), Ui.dp(this, 4));
+        head.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 4));
         content.addView(head);
         if (grid) {
             GridLayout g = new GridLayout(this);
-            g.setColumnCount(2);
+            g.setColumnCount(Ui.gridColumns(this));
             g.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 12), 0);
             for (int slot : used) g.addView(accountCell(slot));
             if (!free.isEmpty()) g.addView(addCell(free.get(0)));
@@ -252,7 +259,7 @@ public class MainActivity extends Activity {
         name.setPadding(0, Ui.dp(this, 8), 0, 0);
         cell.addView(name, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        TextView status = Ui.muted(this, statusLine(slot), 11);
+        TextView status = Ui.muted(this, statusLine(slot), 12);
         status.setGravity(Gravity.CENTER); status.setMaxLines(1);
         status.setEllipsize(android.text.TextUtils.TruncateAt.END);
         cell.addView(status, new LinearLayout.LayoutParams(
@@ -967,6 +974,12 @@ public class MainActivity extends Activity {
             } else if (code == 52) {
                 Bitmap bmp = decodeUri(uri);
                 if (bmp != null) {
+                    int maxDim = 1600;
+                    if (Math.max(bmp.getWidth(), bmp.getHeight()) > maxDim) {
+                        float scale = (float) maxDim / Math.max(bmp.getWidth(), bmp.getHeight());
+                        bmp = Bitmap.createScaledBitmap(bmp,
+                                Math.round(bmp.getWidth() * scale), Math.round(bmp.getHeight() * scale), true);
+                    }
                     try (FileOutputStream out = new FileOutputStream(Store.file(this, "wallpaper.jpg"))) {
                         bmp.compress(Bitmap.CompressFormat.JPEG, 88, out);
                     }
@@ -1017,8 +1030,17 @@ public class MainActivity extends Activity {
         }
     }
     private Bitmap decodeUri(Uri uri) throws Exception {
+        // Downsample saat decode: batas 1600px cukup untuk wallpaper/avatar,
+        // foto galeri penuh tidak pernah masuk memori apa adanya.
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
         try (InputStream in = getContentResolver().openInputStream(uri)) {
-            return BitmapFactory.decodeStream(in);
+            BitmapFactory.decodeStream(in, null, bounds);
+        }
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inSampleSize = Ui.sampleSize(bounds.outWidth, bounds.outHeight, 1600, 1600);
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            return BitmapFactory.decodeStream(in, null, opts);
         }
     }
     private Bitmap centerSquare(Bitmap bmp, int size) {
@@ -1157,7 +1179,7 @@ public class MainActivity extends Activity {
             open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             Icon icon;
             File avatar = Store.displayAvatar(this, slot);
-            Bitmap bmp = avatar != null ? BitmapFactory.decodeFile(avatar.getAbsolutePath()) : null;
+            Bitmap bmp = avatar != null ? Ui.decodeSampled(avatar, 192) : null;
             icon = bmp != null ? Icon.createWithBitmap(bmp)
                     : Icon.createWithResource(this, R.mipmap.ic_launcher);
             ShortcutInfo info = new ShortcutInfo.Builder(this, "acc" + slot)

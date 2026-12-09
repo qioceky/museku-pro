@@ -37,19 +37,23 @@ public class BroadcastActivity extends Activity {
         LinearLayout root = Ui.col(this);
         Ui.applyWallpaper(this, root);
         root.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
-        Ui.applyInsets(root);
+        Ui.applyInsetsIme(root);
+        LinearLayout inner = Ui.centeredColumn(this);
+        root.addView(inner);
         TextView title = Ui.text(this, t("Kirim Broadcast", "Send Broadcast"), 22, true);
-        title.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
-        root.addView(title);
+        title.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), 0);
+        inner.addView(title);
         TextView sub = Ui.muted(this, t("Satu pesan dikirim sebagai chat baru ke tiap akun terpilih, satu per satu.",
                 "One message is sent as a new chat to each selected account, one by one."), 13);
-        sub.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), Ui.dp(this, 8));
-        root.addView(sub);
+        sub.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 8));
+        inner.addView(sub);
 
         ScrollView scroll = new ScrollView(this);
         LinearLayout content = Ui.col(this);
+        content.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 24));
         scroll.addView(content);
-        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        scroll.setFillViewport(true);
+        inner.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         LinearLayout pick = Ui.cardView(this);
         pick.addView(Ui.text(this, t("Pilih akun tujuan", "Choose target accounts"), 16, true));
@@ -61,6 +65,7 @@ public class BroadcastActivity extends Activity {
             cb.setText(Store.slotName(this, slot));
             Ui.styleCompound(cb);
             cb.setSingleLine(true);
+            cb.setMinHeight(Ui.dp(this, 48));
             cb.setEllipsize(android.text.TextUtils.TruncateAt.END);
             final int s = slot;
             cb.setOnCheckedChangeListener((b, checked) -> { if (checked) selected.add(s); else selected.remove(s); });

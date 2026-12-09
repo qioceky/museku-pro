@@ -26,6 +26,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.File;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /** Helper UI programatik: krem/violet (terang) + aurora (gelap) + ikon Font Awesome. */
 public final class Ui {
@@ -89,6 +91,68 @@ public final class Ui {
     public static int subtitle(Context c) { return dark(c) ? 0x99FFFFFF : SUBTITLE; }
     public static int dp(Context c, int v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
+    /** Lebar layar saat ini dalam dp (mengikuti rotasi/ukuran jendela). */
+    public static int screenWidthDp(Context c) {
+        android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        return Math.round(dm.widthPixels / dm.density);
+    }
+    /** Kolom grid akun: 2 di HP sempit, 3 mulai 600dp, 4 mulai 840dp. */
+    public static int gridColumns(Context c) {
+        int w = screenWidthDp(c);
+        return w >= 840 ? 4 : (w >= 600 ? 3 : 2);
+    }
+    /** Lebar konten maksimum agar kartu tidak melar di layar lebar. */
+    public static final int CONTENT_MAX_DP = 720;
+
+    /** Kolom vertikal yang lebarnya dibatasi CONTENT_MAX_DP dan rata tengah di induknya. */
+    public static class CenteredColumn extends LinearLayout {
+        public CenteredColumn(Context c) {
+            super(c);
+            setOrientation(VERTICAL);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            lp.gravity = Gravity.CENTER_HORIZONTAL;
+            setLayoutParams(lp);
+        }
+        @Override protected void onMeasure(int widthSpec, int heightSpec) {
+            int maxW = dp(getContext(), CONTENT_MAX_DP);
+            int mode = MeasureSpec.getMode(widthSpec);
+            int size = MeasureSpec.getSize(widthSpec);
+            if (mode != MeasureSpec.UNSPECIFIED && size > maxW)
+                widthSpec = MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.EXACTLY);
+            super.onMeasure(widthSpec, heightSpec);
+        }
+    }
+    public static CenteredColumn centeredColumn(Context c) { return new CenteredColumn(c); }
+
+    // Cache bitmap kecil (avatar/huruf) agar render daftar 20 akun tidak decode berulang.
+    private static final Map<String, Bitmap> BMP_CACHE = new LinkedHashMap<String, Bitmap>(32, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Bitmap> e) { return size() > 48; }
+    };
+    /** Decode berkas gambar ter-downsample mendekati ukuran tampil (reqPx), dengan cache. */
+    public static Bitmap decodeSampled(File f, int reqPx) {
+        if (f == null || !f.exists()) return null;
+        String key = f.getAbsolutePath() + "|" + f.lastModified() + "|" + f.length() + "|" + reqPx;
+        synchronized (BMP_CACHE) {
+            Bitmap hit = BMP_CACHE.get(key);
+            if (hit != null && !hit.isRecycled()) return hit;
+        }
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(f.getAbsolutePath(), bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, reqPx, reqPx);
+        Bitmap bmp = BitmapFactory.decodeFile(f.getAbsolutePath(), opts);
+        if (bmp != null) synchronized (BMP_CACHE) { BMP_CACHE.put(key, bmp); }
+        return bmp;
+    }
+    public static int sampleSize(int w, int h, int reqW, int reqH) {
+        int sample = 1;
+        while (w / (sample * 2) >= reqW && h / (sample * 2) >= reqH) sample *= 2;
+        return sample;
+    }
+
     public static GradientDrawable rounded(int color, float radiusDp, Context c) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color); g.setCornerRadius(dp(c, (int) radiusDp));
@@ -114,6 +178,19 @@ public final class Ui {
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
             v.setPadding(l + bars.left, t + bars.top, r + bars.right, b + bars.bottom);
+            return insets;
+        });
+        root.requestApplyInsets();
+    }
+    /** Seperti applyInsets, tetapi padding bawah mengikuti keyboard (IME) agar composer naik. */
+    public static void applyInsetsIme(View root) {
+        final int l = root.getPaddingLeft(), t = root.getPaddingTop();
+        final int r = root.getPaddingRight(), b = root.getPaddingBottom();
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+            android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
+            v.setPadding(l + bars.left, t + bars.top, r + bars.right,
+                    b + Math.max(bars.bottom, ime.bottom));
             return insets;
         });
         root.requestApplyInsets();
@@ -148,17 +225,17 @@ public final class Ui {
         if (primary) {
             GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
                     new int[]{VIOLET, VIOLET_END});
-            g.setCornerRadius(dp(c, 22)); b.setBackground(g);
+            g.setCornerRadius(dp(c, 24)); b.setBackground(g);
         } else {
             GradientDrawable g = new GradientDrawable();
             g.setColor(dark(c) ? 0x24FFFFFF : GLOW);
-            g.setCornerRadius(dp(c, 22));
+            g.setCornerRadius(dp(c, 24));
             g.setStroke(Math.max(1, dp(c, 1)), dark(c) ? 0x33FFFFFF : HAIRLINE);
             b.setBackground(g);
         }
         b.setPadding(0, 0, 0, 0);
         b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(c, 44), dp(c, 44));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(c, 48), dp(c, 48));
         lp.setMargins(dp(c, 8), 0, 0, 0); b.setLayoutParams(lp);
         return b;
     }
@@ -173,6 +250,8 @@ public final class Ui {
         e.setTextColor(text(c));
         e.setHintTextColor(muted(c));
         e.setPadding(dp(c, 14), dp(c, 10), dp(c, 14), dp(c, 10));
+        e.setMinHeight(dp(c, 48));
+        e.setTextSize(15);
     }
     public static void styleCompound(CompoundButton b) {
         Context c = b.getContext();
@@ -187,6 +266,8 @@ public final class Ui {
             ((Switch) b).setTrackTintList(tint);
         }
         b.setTextColor(text(c));
+        b.setMinHeight(dp(c, 48)); b.setMinWidth(dp(c, 48));
+        b.setMinWidth(dp(c, 48));
     }
     public static LinearLayout col(Context c) {
         LinearLayout l = new LinearLayout(c); l.setOrientation(LinearLayout.VERTICAL); return l;
@@ -196,7 +277,7 @@ public final class Ui {
         l.setGravity(Gravity.CENTER_VERTICAL); return l;
     }
     public static TextView text(Context c, String s, int sp, boolean bold) {
-        TextView t = new TextView(c); t.setText(s); t.setTextSize(sp); t.setTextColor(text(c));
+        TextView t = new TextView(c); t.setText(s); t.setTextSize(Math.max(12, sp)); t.setTextColor(text(c));
         if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
         return t;
     }
@@ -249,7 +330,7 @@ public final class Ui {
         iv.setBackground(ring);
         iv.setPadding(dp(c, 3), dp(c, 3), dp(c, 3), dp(c, 3));
         File f = Store.displayAvatar(c, slot);
-        Bitmap bmp = f != null ? BitmapFactory.decodeFile(f.getAbsolutePath()) : null;
+        Bitmap bmp = f != null ? decodeSampled(f, Math.max(96, s * 2)) : null;
         if (bmp != null) {
             iv.setImageBitmap(bmp);
             iv.setClipToOutline(true);
@@ -264,13 +345,18 @@ public final class Ui {
         return iv;
     }
     public static Bitmap letterBitmap(String name) {
+        String ch0 = name.trim().isEmpty() ? "M" : name.trim().substring(0, 1).toUpperCase();
+        synchronized (BMP_CACHE) {
+            Bitmap hit = BMP_CACHE.get("letter|" + ch0);
+            if (hit != null && !hit.isRecycled()) return hit;
+        }
         int s = 128; Bitmap b = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
         android.graphics.Canvas cv = new android.graphics.Canvas(b);
         android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         p.setColor(VIOLET); p.setTextSize(64); p.setTextAlign(android.graphics.Paint.Align.CENTER);
         p.setTypeface(Typeface.DEFAULT_BOLD);
-        String ch = name.trim().isEmpty() ? "M" : name.trim().substring(0, 1).toUpperCase();
-        cv.drawText(ch, s / 2f, s / 2f + 22, p);
+        cv.drawText(ch0, s / 2f, s / 2f + 22, p);
+        synchronized (BMP_CACHE) { BMP_CACHE.put("letter|" + ch0, b); }
         return b;
     }
     /**
@@ -281,7 +367,8 @@ public final class Ui {
         String wp = Store.setting(c, "wallpaper", "none");
         if ("custom".equals(wp)) {
             File f = Store.file(c, "wallpaper.jpg");
-            Bitmap bmp = f.exists() ? BitmapFactory.decodeFile(f.getAbsolutePath()) : null;
+            android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+            Bitmap bmp = f.exists() ? decodeSampled(f, Math.max(dm.widthPixels, dm.heightPixels)) : null;
             if (bmp != null) { root.setBackground(new android.graphics.drawable.BitmapDrawable(c.getResources(), bmp)); return; }
         }
         if ("none".equals(wp)) {

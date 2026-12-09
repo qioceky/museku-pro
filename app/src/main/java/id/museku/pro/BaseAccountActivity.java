@@ -32,6 +32,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 import androidx.webkit.ProxyConfig;
 import androidx.webkit.ProxyController;
@@ -94,11 +95,32 @@ public abstract class BaseAccountActivity extends Activity {
         Store.setSlotUsed(this, slot, true);
 
         web = new WebView(this);
-        web.setLayoutParams(new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         configureWebView(web);
-        FrameLayout root = new FrameLayout(this);
-        root.addView(web);
+        // Toolbar akun ringkas 48dp: nama akun + muat ulang + kecilkan.
+        LinearLayout root = Ui.col(this);
+        Ui.applyWallpaper(this, root);
+        Ui.applyInsets(root);
+        LinearLayout bar = Ui.row(this);
+        bar.setBackground(Ui.glass(this, 0));
+        bar.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 8), 0);
+        bar.setMinimumHeight(Ui.dp(this, 48));
+        android.widget.TextView barName = Ui.text(this, Store.slotName(this, slot), 15, true);
+        barName.setSingleLine(true);
+        barName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        bar.addView(barName, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        android.widget.Button reload = Ui.iconButton(this, Ui.I_SYNC,
+                Store.t(this, "Muat ulang", "Reload"), false);
+        reload.setOnClickListener(v -> { if (web != null) web.reload(); });
+        bar.addView(reload);
+        android.widget.Button minimize = Ui.iconButton(this, Ui.I_CHEVRON,
+                Store.t(this, "Kecilkan", "Minimize"), false);
+        minimize.setRotation(90f);
+        minimize.setOnClickListener(v -> moveTaskToBack(true));
+        bar.addView(minimize);
+        root.addView(bar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(web, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
         setTitle(Store.slotName(this, slot));
 
@@ -340,7 +362,15 @@ public abstract class BaseAccountActivity extends Activity {
                         String cookie = CookieManager.getInstance().getCookie(url);
                         if (cookie != null) conn.setRequestProperty("Cookie", cookie);
                         try (InputStream in = conn.getInputStream()) {
-                            Bitmap bmp = android.graphics.BitmapFactory.decodeStream(in);
+                            byte[] data = in.readAllBytes();
+                            android.graphics.BitmapFactory.Options bounds =
+                                    new android.graphics.BitmapFactory.Options();
+                            bounds.inJustDecodeBounds = true;
+                            android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+                            android.graphics.BitmapFactory.Options opts =
+                                    new android.graphics.BitmapFactory.Options();
+                            opts.inSampleSize = Ui.sampleSize(bounds.outWidth, bounds.outHeight, 320, 320);
+                            Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, opts);
                             if (bmp == null) return;
                             Bitmap sq = Bitmap.createScaledBitmap(bmp, 160, 160, true);
                             try (FileOutputStream out = new FileOutputStream(Store.avatarFile(BaseAccountActivity.this, slot()))) {

@@ -39,23 +39,26 @@ public class TalkActivity extends Activity {
         LinearLayout root = Ui.col(this);
         Ui.applyWallpaper(this, root);
         root.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
-        Ui.applyInsets(root);
+        Ui.applyInsetsIme(root);
+        LinearLayout inner = Ui.centeredColumn(this);
+        root.addView(inner);
         TextView title = Ui.text(this, "Muse Talk", 22, true);
-        title.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
-        root.addView(title);
+        title.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), 0);
+        inner.addView(title);
         TextView sub = Ui.muted(this, t("Chat dengan semua Muse kamu dalam satu ruangan. Sebut @NamaAkun untuk akun tertentu; tanpa sebutan, semua akun tertaut menjawab. Balasan dibaca dengan polling halaman, jadi tidak real-time.",
                 "Chat with all your Muses in one room. Mention @AccountName for a specific account; without a mention, all linked accounts reply. Replies are read by page polling, so not real-time."), 13);
-        sub.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), Ui.dp(this, 8));
-        root.addView(sub);
+        sub.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 8));
+        inner.addView(sub);
 
         scroll = new ScrollView(this);
         messages = Ui.col(this);
-        messages.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 12));
+        messages.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 16));
+        scroll.setFillViewport(true);
         scroll.addView(messages);
-        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        inner.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         LinearLayout compose = Ui.row(this);
-        compose.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 12));
+        compose.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 12));
         EditText input = new EditText(this);
         input.setHint(t("Tulis pesan ke ruangan… (@NamaAkun untuk target)", "Message the room… (@AccountName to target)"));
         Ui.input(input);
@@ -85,7 +88,7 @@ public class TalkActivity extends Activity {
             pollReplies();
         });
         compose.addView(send);
-        root.addView(compose);
+        inner.addView(compose);
         setContentView(root);
         renderMessages();
     }
@@ -118,6 +121,12 @@ public class TalkActivity extends Activity {
             if (m == null) continue;
             int slot = m.optInt("slot", 0);
             LinearLayout c = Ui.cardView(this);
+            // Gelembung maks ~85% lebar: sisakan ruang di sisi berlawanan pengirim.
+            int sideGap = Math.round(Ui.dp(this, Ui.screenWidthDp(this)) * 0.15f);
+            LinearLayout.LayoutParams bubbleLp = (LinearLayout.LayoutParams) c.getLayoutParams();
+            if (slot == 0) bubbleLp.setMargins(Ui.dp(this, 16) + sideGap, Ui.dp(this, 6), Ui.dp(this, 16), Ui.dp(this, 6));
+            else bubbleLp.setMargins(Ui.dp(this, 16), Ui.dp(this, 6), Ui.dp(this, 16) + sideGap, Ui.dp(this, 6));
+            c.setLayoutParams(bubbleLp);
             LinearLayout head = Ui.row(this);
             if (slot > 0) head.addView(Ui.avatar(this, slot, 32));
             TextView name = Ui.text(this, m.optString("from", "?"), 14, true);
@@ -126,7 +135,7 @@ public class TalkActivity extends Activity {
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             head.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             head.addView(Ui.muted(this, "  " + new SimpleDateFormat("HH:mm", Locale.US)
-                    .format(new Date(m.optLong("at", 0))), 11));
+                    .format(new Date(m.optLong("at", 0))), 12));
             c.addView(head);
             boolean failed = slot > 0 && m.has("ok") && !m.optBoolean("ok", true);
             TextView body = Ui.text(this, (failed ? t("Gagal: ", "Failed: ") : "") + m.optString("text", ""), 15, false);

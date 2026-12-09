@@ -32,18 +32,22 @@ public class DownloadLogActivity extends Activity {
         LinearLayout root = Ui.col(this);
         Ui.applyWallpaper(this, root);
         root.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
-        Ui.applyInsets(root);
+        Ui.applyInsetsIme(root);
+        LinearLayout inner = Ui.centeredColumn(this);
+        root.addView(inner);
         TextView title = Ui.text(this, Store.t(this, "Log unduhan", "Download Log"), 22, true);
-        title.setPadding(Ui.dp(this, 20), Ui.dp(this, 8), Ui.dp(this, 20), 0);
-        root.addView(title);
+        title.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), 0);
+        inner.addView(title);
         TextView sub = Ui.muted(this, Store.t(this, "30 percobaan unduhan terakhir, semua akun",
                 "Last 30 download attempts, all accounts"), 13);
-        sub.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), Ui.dp(this, 8));
-        root.addView(sub);
+        sub.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 8));
+        inner.addView(sub);
         ScrollView scroll = new ScrollView(this);
         LinearLayout content = Ui.col(this);
+        content.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 24));
         scroll.addView(content);
-        root.addView(scroll);
+        scroll.setFillViewport(true);
+        inner.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         String log = Store.read(this, "download-log.txt", "");
         if (log.isEmpty()) {
             LinearLayout c = Ui.cardView(this);
