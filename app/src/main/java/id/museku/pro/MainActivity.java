@@ -1034,10 +1034,8 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             long start = System.currentTimeMillis();
             String result;
-            java.net.Authenticator prev = null;
             try {
                 if (!user.isEmpty()) {
-                    prev = java.net.Authenticator.getDefault();
                     java.net.Authenticator.setDefault(new java.net.Authenticator() {
                         @Override protected java.net.PasswordAuthentication getPasswordAuthentication() {
                             return new java.net.PasswordAuthentication(user, pass.toCharArray());
@@ -1059,7 +1057,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 result = t("Gagal: ", "Failed: ") + e.getMessage();
             } finally {
-                try { java.net.Authenticator.setDefault(prev); } catch (Exception ignored) {}
+                try { java.net.Authenticator.setDefault(null); } catch (Exception ignored) {}
             }
             final String fResult = result;
             ui.post(() -> out.setText(fResult));
